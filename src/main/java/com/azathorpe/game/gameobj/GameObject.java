@@ -7,12 +7,21 @@ import java.util.Optional;
 
 /**
  * 游戏Object (灵感来自团结 :p )
- *
+ * <p>
  * 效率不够高时  尝试List -> HashMap
  */
 public class GameObject {
+    GameObject parent;
+    List<GameObject> children = new ArrayList<>();
     List<Component> components = new ArrayList<>();
 
+    /**
+     * 获取组件
+     *
+     * @param componentClass 组件类
+     * @param <T>            class
+     * @return 组件实例
+     */
     public <T extends Component> T getComponent(Class<T> componentClass) {
         for (Component component : components) {
             if (componentClass.isInstance(component))
@@ -21,6 +30,13 @@ public class GameObject {
         throw new IllegalArgumentException("Component " + componentClass.getName() + " not found");
     }
 
+    /**
+     * 获取组件(用Optional包装)
+     *
+     * @param componentClass 组件类
+     * @param <T>            class
+     * @return 组件实例
+     */
     public <T extends Component> Optional<T> getComponentSafely(Class<T> componentClass) {
         for (Component component : components) {
             if (componentClass.isInstance(component))
@@ -29,13 +45,62 @@ public class GameObject {
         return Optional.empty();
     }
 
+    /**
+     * 挂载组件
+     *
+     * @param component 组件实例
+     */
     public void addComponent(Component component) {
         component.setOwner(this);
         components.add(component);
     }
 
+    /**
+     * 移除组件
+     *
+     * @param component 组件实例
+     */
     public void removeComponent(Component component) {
         component.setOwner(null);
         components.remove(component);
+    }
+
+    // 子父
+
+    /**
+     * 设置父物体
+     * <!!>注意⚠️: 设置父组件时, 同时添加到父的子
+     *
+     * @param parent 父
+     */
+    public void setParent(GameObject parent) {
+        this.parent = parent;
+        parent.children.add(this);
+    }
+
+    /**
+     * 添加子物体
+     *
+     * @param child 子
+     */
+    public void addChild(GameObject child) {
+        child.setParent(this);
+        children.add(child);
+    }
+
+    /**
+     * 获取父
+     * @return 父
+     */
+    public GameObject getParent(){
+        return parent;
+    }
+
+    /**
+     * 获取孩子
+     * @return 孩子
+     */
+    public List<GameObject> getChildren(){
+        return children;
     }
 }
