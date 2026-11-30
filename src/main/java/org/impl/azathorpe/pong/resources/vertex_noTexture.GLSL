@@ -1,0 +1,17 @@
+#version 330 core
+
+layout (location = 0) in vec3 vertexPosition_modelspace;
+layout (location = 1) in vec3 vertexColor;
+layout (location = 2) in vec2 aUV;
+
+uniform mat4 MVP;
+
+// 使用纹理之后 原本的直接传颜色就不需要了
+out vec3 fragmentColor;
+//out vec2 UV;
+
+void main() {
+    gl_Position = MVP * vec4(vertexPosition_modelspace, 1);
+//    UV = aUV;
+    fragmentColor = vertexColor;
+}

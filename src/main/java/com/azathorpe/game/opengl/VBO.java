@@ -1,6 +1,8 @@
 package com.azathorpe.game.opengl;
 
 import java.nio.FloatBuffer;
+import java.util.ArrayList;
+import java.util.List;
 
 import static org.lwjgl.opengl.GL15C.*;
 
@@ -14,7 +16,7 @@ public class VBO {
     /**
      * 设置如何读取参数
      */
-    VertexAttribPointer vap;
+    List<VertexAttribPointer> vap = new ArrayList<>();
 
     /**
      * @param target <br>
@@ -29,10 +31,10 @@ public class VBO {
      *               {@link org.lwjgl.opengl.GL15C#GL_DYNAMIC_DRAW}
      *               动态数据，需要频繁更新。<br>
      */
-    public VBO(int target, float[] vertex, int usage, VertexAttribPointer vap) {
+    public VBO(int target, float[] vertex, int usage, VertexAttribPointer... vap) {
         id = glGenBuffers();
         this.target = target;
-        this.vap = vap;
+        this.vap = List.of(vap);
         bindVBO();
         glBufferData(target, vertex, usage);
     }
@@ -50,10 +52,10 @@ public class VBO {
      *               {@link org.lwjgl.opengl.GL15C#GL_DYNAMIC_DRAW}
      *               动态数据，需要频繁更新。<br>
      */
-    public VBO(int target, FloatBuffer vertex, int usage, VertexAttribPointer vap) {
+    public VBO(int target, FloatBuffer vertex, int usage, VertexAttribPointer... vap) {
         id = glGenBuffers();
         this.target = target;
-        this.vap = vap;
+        this.vap = List.of(vap);
         bindVBO();
         // 在上传数据前绑定VBO
         glBufferData(target, vertex, usage);
@@ -63,7 +65,8 @@ public class VBO {
 
 
     public void setVAP() {
-        vap.set(this);
+        for(VertexAttribPointer vp : vap)
+            vp.set(this);
     }
 
     /**
@@ -91,7 +94,7 @@ public class VBO {
         return id;
     }
 
-    public VertexAttribPointer getVap() {
+    public List<VertexAttribPointer> getVap() {
         return vap;
     }
 }

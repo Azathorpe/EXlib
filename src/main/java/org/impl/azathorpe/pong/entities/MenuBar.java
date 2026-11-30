@@ -8,6 +8,7 @@ import com.azathorpe.game.opengl.VBO;
 import com.azathorpe.game.opengl.VertexAttribPointer;
 import com.azathorpe.game.opengl.shader.FragmentShader;
 import com.azathorpe.game.opengl.shader.Program;
+import com.azathorpe.game.opengl.shader.Texture;
 import com.azathorpe.game.opengl.shader.VertexShader;
 import com.azathorpe.utils.struct.color.Farbe;
 import com.azathorpe.utils.struct.color.FarbeN;
@@ -28,7 +29,7 @@ public class MenuBar extends GameObject {
             // Down Left
             -0.3f, -0.15f, 0f,
             0.3f, -0.15f, 0f,
-            -0.3f, 0.15f, 0f,
+            -0.3f, 0.15f, 0f
     };
 
     float[] color = new float[]{
@@ -38,6 +39,17 @@ public class MenuBar extends GameObject {
             0.822f, 0.569f, 0.201f,
             0.435f, 0.602f, 0.223f,
             0.310f, 0.747f, 0.185f
+    };
+
+    float[] uv = new float[]{
+            // 三角形 1
+            1.0f, 1.0f,   // 右上
+            0.0f, 1.0f,   // 左上
+            1.0f, 0.0f,   // 右下
+            // 三角形 2
+            0.0f, 0.0f,   // 左下
+            1.0f, 0.0f,   // 右下
+            0.0f, 1.0f,   // 左上
     };
 
     public MenuBar() {
@@ -61,6 +73,10 @@ public class MenuBar extends GameObject {
                 new VBO(
                         GL_ARRAY_BUFFER, color, GL_STATIC_DRAW,
                         new VertexAttribPointer(1, 3, GL_FLOAT, false, 0, 0)
+                ),
+                new VBO(
+                        GL_ARRAY_BUFFER, uv, GL_STATIC_DRAW,
+                        new VertexAttribPointer(2, 2, GL_FLOAT, false, 0, 0)
                 )
         ));
 

@@ -67,7 +67,8 @@ public class Scene {
             Matrix4f mvp = camera.getMVP(transform.getModel());
             int mvpLocation = glGetUniformLocation(gameObject.getComponent(Material.class).getProgram().getProgramId(), "MVP");
 
-            glUseProgram(material.getProgram().getProgramId());
+            // 使用Program & Texture
+            material.useMaterial();
 
             try (MemoryStack stack = MemoryStack.stackPush()) {
                 FloatBuffer buffer = stack.mallocFloat(16);

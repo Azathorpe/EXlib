@@ -112,4 +112,8 @@ public class Program {
     public int getProgramId() {
         return programId;
     }
+
+    public int getUniformLocation(String finder) {
+        return glGetUniformLocation(programId, finder);
+    }
 }

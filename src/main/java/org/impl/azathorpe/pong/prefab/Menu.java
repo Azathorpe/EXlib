@@ -1,9 +1,11 @@
 package org.impl.azathorpe.pong.prefab;
 
 import com.azathorpe.game.gameobj.components.BoxCollider2D;
+import com.azathorpe.game.gameobj.components.base.Material;
 import com.azathorpe.game.gameobj.components.base.Transform;
 import com.azathorpe.game.manage.Prefab;
 import com.azathorpe.game.manage.game.Game;
+import com.azathorpe.game.opengl.shader.Texture;
 import com.azathorpe.utils.struct.color.Pal;
 import org.impl.azathorpe.pong.entities.MenuBar;
 import org.impl.azathorpe.pong.scene.GameScene;
@@ -36,6 +38,9 @@ public class Menu extends Prefab {
                 .halfHeight = 0.15F;
         newGame.getComponent(BoxCollider2D.class)
                 .halfWidth = 0.3F;
+        newGame.getComponent(Material.class)
+                .setTexture(new Texture("/home/azathorpe/Projects/LWJGL/LWJGL_First/src/main/resources/img/start.png"));
+
 
         MenuBar exitGame = new MenuBar(Pal.RED);
         addGameObject(exitGame);
@@ -54,5 +59,8 @@ public class Menu extends Prefab {
                 .halfHeight = 0.15F;
         exitGame.getComponent(BoxCollider2D.class)
                 .halfWidth = 0.3F;
+        exitGame.getComponent(Material.class)
+                .setTexture(new Texture("/home/azathorpe/Projects/LWJGL/LWJGL_First/src/main/resources/img/quit.png"));
+
     }
 }

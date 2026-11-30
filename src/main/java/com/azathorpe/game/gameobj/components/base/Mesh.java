@@ -55,7 +55,7 @@ public class Mesh extends Component {
      */
     private void loadVertex() {
         // 保证vbo按照index排序
-        vbos.sort(Comparator.comparingInt(o -> o.getVap().getIndex()));
+//        vbos.sort(Comparator.comparingInt(o -> o.getVap().getFirst().getIndex()));
 
         // 绑定VAO
         this.vao.bindVAO();
@@ -63,7 +63,7 @@ public class Mesh extends Component {
         // 启用顶点数组
         for (VBO vbo : vbos) {
             // 启用顶点数组
-            glEnableVertexAttribArray(vbo.getVap().getIndex());
+            glEnableVertexAttribArray(vbo.getVap().getFirst().getIndex());
             // 加载VertexAttribArray
             vbo.setVAP();
         }
