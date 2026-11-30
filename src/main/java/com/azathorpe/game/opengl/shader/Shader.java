@@ -51,6 +51,7 @@ public abstract class Shader {
 
     /**
      * 编译着色器
+     * (如果出错了 可以检查一下是不是把路径当着色器传了)
      */
     protected void compileShader() {
         glShaderSource(shaderId, shaderSource);

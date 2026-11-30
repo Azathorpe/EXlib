@@ -9,6 +9,7 @@ import java.nio.IntBuffer;
 
 import static org.lwjgl.glfw.Callbacks.glfwFreeCallbacks;
 import static org.lwjgl.glfw.GLFW.*;
+import static org.lwjgl.opengl.GL11C.*;
 import static org.lwjgl.system.MemoryStack.stackPush;
 import static org.lwjgl.system.MemoryUtil.NULL;
 
@@ -21,6 +22,9 @@ public final class Window {
 
     public int WINDOW_WIDTH = 800;
     public int WINDOW_HEIGHT = 600;
+
+    // 是否启用z-buffer
+    public boolean enableDepthTest = true;
 
     public void run() {
         System.out.println("Hello LWJGL " + Version.getVersion() + "!");

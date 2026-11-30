@@ -17,6 +17,10 @@ public class Texture {
         this(path.toString());
     }
 
+    public Texture() {
+        textureId = TextureLoader.defaultTexture();
+    }
+
     public int getTextureId() {
         return textureId;
     }

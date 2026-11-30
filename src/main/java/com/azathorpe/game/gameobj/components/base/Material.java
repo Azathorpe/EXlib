@@ -3,6 +3,8 @@ package com.azathorpe.game.gameobj.components.base;
 import com.azathorpe.game.gameobj.Component;
 import com.azathorpe.game.opengl.shader.Program;
 import com.azathorpe.game.opengl.shader.Texture;
+import com.azathorpe.utils.struct.color.Farbe;
+import com.azathorpe.utils.struct.color.Pal;
 
 import static org.lwjgl.opengl.GL11C.GL_TEXTURE_2D;
 import static org.lwjgl.opengl.GL11C.glBindTexture;
@@ -16,6 +18,8 @@ import static org.lwjgl.opengl.GL20C.*;
 public class Material extends Component {
     Program program;
     Texture texture;
+
+    Farbe defaultFarbe = Pal.AQUA;
 
     public Material() {
     }
@@ -33,8 +37,12 @@ public class Material extends Component {
         glUseProgram(getProgram().getProgramId());
         if (texture != null) {
             glActiveTexture(GL_TEXTURE0);
-            glBindTexture(GL_TEXTURE_2D, getTexture().getTextureId());
+            glBindTexture(GL_TEXTURE_2D, texture.getTextureId());
             glUniform1i(program.getUniformLocation("uTexture"), 0);
+            glUniform1i(program.getUniformLocation("useTexture"), 1);
+        } else {
+            glUniform1i(program.getUniformLocation("useTexture"), 0);
+            glUniform3f(program.getUniformLocation("baseColor"), defaultFarbe.r, defaultFarbe.g, defaultFarbe.b);
         }
     }
 

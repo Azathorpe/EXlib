@@ -3,10 +3,10 @@
 in vec2 UV;
 out vec3 color;
 
-// Values that stay constant for the whole mesh.
+uniform bool useTexture;
+uniform vec3 baseColor;
 uniform sampler2D uTexture;
 
 void main() {
-    color = texture(uTexture, UV).rgb;
-    //    color = fragmentColor;
+    color = useTexture ? texture(uTexture, UV).rgb : baseColor;
 }

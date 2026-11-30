@@ -9,6 +9,10 @@ import java.nio.IntBuffer;
 
 import static org.lwjgl.glfw.GLFW.*;
 import static org.lwjgl.opengl.GL11.*;
+import static org.lwjgl.opengl.GL11C.GL_DEPTH_TEST;
+import static org.lwjgl.opengl.GL11C.GL_LESS;
+import static org.lwjgl.opengl.GL11C.glDepthFunc;
+import static org.lwjgl.opengl.GL11C.glEnable;
 import static org.lwjgl.system.MemoryStack.stackPush;
 
 /**
@@ -34,6 +38,15 @@ public abstract class Game extends GameObject implements IGame {
         // 保存静态Game
         GameInstance.setInstance(this);
         GL.createCapabilities();
+
+        // FIXME: 这里需要抽象为对window的设置
+        if (window.enableDepthTest) {
+            // Enable depth test
+            glEnable(GL_DEPTH_TEST);
+            // Accept fragment if it closer to the camera than the former one
+            glDepthFunc(GL_LESS);
+        }
+
         // 设置视点
         try (MemoryStack stack = stackPush()) {
             IntBuffer w = stack.mallocInt(1);
@@ -78,7 +91,7 @@ public abstract class Game extends GameObject implements IGame {
 
     @Override
     public void quit() {
-
+        window.quit();
     }
 
     @Override

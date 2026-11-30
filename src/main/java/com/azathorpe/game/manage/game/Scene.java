@@ -115,6 +115,11 @@ public class Scene {
         physics.update(colliders);
     }
 
+    /**
+     * 退出场景时
+     * FIXME: 这里有些资源的释放需要优化
+     * @param game Game
+     */
     public void dispose(Game game) {
         // 清除所有物体
         gameObjects.clear();

@@ -1,5 +1,7 @@
 package com.azathorpe.utils.io;
 
+import com.azathorpe.utils.struct.color.Pal;
+import org.lwjgl.BufferUtils;
 import org.lwjgl.system.MemoryStack;
 
 import java.nio.ByteBuffer;
@@ -43,7 +45,32 @@ public class TextureLoader {
         }
     }
 
-    public int loadTexture(Path path){
+    public static int defaultTexture() {
+        int size = 64;
+        ByteBuffer data = BufferUtils.createByteBuffer(size * size * 4);
+        for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++) {
+                boolean white = ((x / 8) + (y / 8)) % 2 == 0;
+                if (white) {
+                    data.put((byte) 255).put((byte) 255).put((byte) 255).put((byte) 255);
+                }else{
+                    data.put((byte) 255).put((byte) 0).put((byte) 255).put((byte) 255);
+                }
+            }
+        data.flip();
+
+        int tex = glGenTextures();
+        glBindTexture(GL_TEXTURE_2D, tex);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, size, size, 0, GL_RGBA, GL_UNSIGNED_BYTE, data);
+
+        return tex;
+    }
+
+    public int loadTexture(Path path) {
         return loadTexture(path.toString());
     }
 }
