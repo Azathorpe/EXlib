@@ -1,18 +1,18 @@
 package org.impl.azathorpe.pong.entities;
 
-import com.azathorpe.utils.struct.game.gameobj.GameObject;
-import com.azathorpe.utils.struct.game.gameobj.components.base.Material;
-import com.azathorpe.utils.struct.game.gameobj.components.base.Mesh;
-import com.azathorpe.utils.struct.game.gameobj.components.base.Transform;
-import com.azathorpe.utils.struct.game.gameobj.components.BoxCollider2D;
-import com.azathorpe.utils.struct.game.gameobj.components.UpdateComponent;
-import com.azathorpe.utils.struct.game.manage.game.Game;
-import com.azathorpe.utils.struct.game.system.GameInstance;
-import com.azathorpe.utils.struct.opengl.VBO;
-import com.azathorpe.utils.struct.opengl.VertexAttribPointer;
-import com.azathorpe.utils.struct.opengl.shader.FragmentShader;
-import com.azathorpe.utils.struct.opengl.shader.Program;
-import com.azathorpe.utils.struct.opengl.shader.VertexShader;
+import com.azathorpe.game.gameobj.GameObject;
+import com.azathorpe.game.gameobj.components.base.Material;
+import com.azathorpe.game.gameobj.components.base.Mesh;
+import com.azathorpe.game.gameobj.components.base.Transform;
+import com.azathorpe.game.gameobj.components.BoxCollider2D;
+import com.azathorpe.game.gameobj.components.UpdateComponent;
+import com.azathorpe.game.manage.game.Game;
+import com.azathorpe.game.system.GameInstance;
+import com.azathorpe.game.opengl.VBO;
+import com.azathorpe.game.opengl.VertexAttribPointer;
+import com.azathorpe.game.opengl.shader.FragmentShader;
+import com.azathorpe.game.opengl.shader.Program;
+import com.azathorpe.game.opengl.shader.VertexShader;
 import org.impl.azathorpe.pong.scene.GameScene;
 import org.joml.Vector3f;
 

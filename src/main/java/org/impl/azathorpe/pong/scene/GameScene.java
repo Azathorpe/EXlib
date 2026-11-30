@@ -1,15 +1,17 @@
 package org.impl.azathorpe.pong.scene;
 
-import com.azathorpe.utils.struct.game.gameobj.GameObject;
-import com.azathorpe.utils.struct.game.gameobj.components.base.Transform;
-import com.azathorpe.utils.struct.game.gameobj.components.UpdateComponent;
-import com.azathorpe.utils.struct.game.manage.game.Game;
-import com.azathorpe.utils.struct.game.manage.game.Scene;
+import com.azathorpe.game.gameobj.GameObject;
+import com.azathorpe.game.gameobj.components.base.Transform;
+import com.azathorpe.game.gameobj.components.UpdateComponent;
+import com.azathorpe.game.manage.game.Game;
+import com.azathorpe.game.manage.game.Scene;
 import org.impl.azathorpe.pong.entities.Ball;
 import org.impl.azathorpe.pong.entities.Paddle;
+import org.impl.azathorpe.pong.prefab.Menu;
 import org.lwjgl.glfw.GLFW;
 
-import java.awt.*;
+
+import java.awt.Color;
 
 import static org.lwjgl.glfw.GLFW.*;
 import static org.lwjgl.glfw.GLFW.GLFW_KEY_DOWN;
@@ -67,5 +69,9 @@ public class GameScene extends Scene {
                         -1, 1
                 );
         this.addGameObject(player1, player2, ball);
+
+        this.sceneCallBackRegister(game, GLFW_KEY_ESCAPE, (myGame, key, action, mods) -> {
+            myGame.getCurrentScene().addGameObject(new Menu().getGameObjects());
+        });
     }
 }

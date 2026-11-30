@@ -1,16 +1,16 @@
 package com.azathorpe;
 
-import com.azathorpe.utils.struct.game.gameobj.GameObject;
-import com.azathorpe.utils.struct.game.gameobj.components.base.Material;
-import com.azathorpe.utils.struct.game.gameobj.components.base.Mesh;
-import com.azathorpe.utils.struct.game.gameobj.components.base.Transform;
-import com.azathorpe.utils.struct.game.gameobj.components.UpdateComponent;
-import com.azathorpe.utils.struct.opengl.VAO;
-import com.azathorpe.utils.struct.opengl.VBO;
-import com.azathorpe.utils.struct.opengl.VertexAttribPointer;
-import com.azathorpe.utils.struct.opengl.shader.FragmentShader;
-import com.azathorpe.utils.struct.opengl.shader.Program;
-import com.azathorpe.utils.struct.opengl.shader.VertexShader;
+import com.azathorpe.game.gameobj.GameObject;
+import com.azathorpe.game.gameobj.components.base.Material;
+import com.azathorpe.game.gameobj.components.base.Mesh;
+import com.azathorpe.game.gameobj.components.base.Transform;
+import com.azathorpe.game.gameobj.components.UpdateComponent;
+import com.azathorpe.game.opengl.VAO;
+import com.azathorpe.game.opengl.VBO;
+import com.azathorpe.game.opengl.VertexAttribPointer;
+import com.azathorpe.game.opengl.shader.FragmentShader;
+import com.azathorpe.game.opengl.shader.Program;
+import com.azathorpe.game.opengl.shader.VertexShader;
 import org.lwjgl.*;
 import org.lwjgl.glfw.*;
 import org.lwjgl.opengl.*;
