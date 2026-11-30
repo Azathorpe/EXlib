@@ -38,6 +38,7 @@ public abstract class Game extends GameObject implements IGame {
         // 保存静态Game
         GameInstance.setInstance(this);
         GL.createCapabilities();
+        sceneManager.setScene(new Scene.defaultScene(this));
 
         // FIXME: 这里需要抽象为对window的设置
         if (window.enableDepthTest) {

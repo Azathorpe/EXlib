@@ -46,7 +46,7 @@ public class Main extends Game {
     @Override
     protected void init() {
         getWindow().enableDepthTest = true;
-        getSceneManager().setScene(new TestScene(this));
+//        getSceneManager().setScene(new TestScene(this));
     }
 
     class TestScene extends Scene {

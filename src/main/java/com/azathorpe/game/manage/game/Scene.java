@@ -7,11 +7,18 @@ import com.azathorpe.game.gameobj.components.base.Material;
 import com.azathorpe.game.gameobj.components.base.Mesh;
 import com.azathorpe.game.gameobj.components.base.Transform;
 import com.azathorpe.game.manage.debugger.DebugRenderer;
+import com.azathorpe.game.opengl.VBO;
+import com.azathorpe.game.opengl.VertexAttribPointer;
+import com.azathorpe.game.opengl.shader.FragmentShader;
+import com.azathorpe.game.opengl.shader.Program;
+import com.azathorpe.game.opengl.shader.Texture;
+import com.azathorpe.game.opengl.shader.VertexShader;
 import com.azathorpe.game.system.PhysicsSystem;
 import org.joml.Matrix4f;
 import org.lwjgl.system.MemoryStack;
 
 import java.nio.FloatBuffer;
+import java.nio.file.Path;
 import java.util.*;
 
 import static org.lwjgl.opengl.GL11.GL_TRIANGLES;
@@ -65,7 +72,7 @@ public class Scene {
             Optional<Mesh> mesh = gameObject.getComponentSafely(Mesh.class);
 
             // 如果有一个没有的话, 那就不渲染这个物体了
-            if(!(transform.isPresent() && material.isPresent() && mesh.isPresent()))
+            if (!(transform.isPresent() && material.isPresent() && mesh.isPresent()))
                 continue;
 
             Matrix4f mvp = camera.getMVP(transform.get().getModel());
@@ -122,6 +129,7 @@ public class Scene {
     /**
      * 退出场景时
      * FIXME: 这里有些资源的释放需要优化
+     *
      * @param game Game
      */
     public void dispose(Game game) {
@@ -136,7 +144,7 @@ public class Scene {
         sceneCallBack.clear();
     }
 
-    public void sceneCallBackRegister(Game game, int key, Input.KeyHandler lis){
+    public void sceneCallBackRegister(Game game, int key, Input.KeyHandler lis) {
         game.getInput().register(key, lis);
         sceneCallBack.computeIfAbsent(key, k -> new ArrayList<>()).add(lis);
     }
@@ -176,5 +184,66 @@ public class Scene {
 
     public String getIdentifier() {
         return identifier;
+    }
+
+    static class defaultScene extends Scene {
+        GameObject tips;
+
+        public defaultScene(Game game) {
+            super(game);
+        }
+
+        @Override
+        public void putGameObject(Game game) {
+
+            float[] vertex = {
+                    -1.0f, -1.0f, 0.0f,
+                    1.0f, -1.0f, 0.0f,
+                    -1.0f, 1.0f, 0.0f,
+
+                    1.0f, 1.0f, 0.0f,
+                    1.0f, -1.0f, 0.0f,
+                    -1.0f, 1.0f, 0.0f
+            };
+
+            float[] uv = {
+                    // 三角形 1：左下、右下、左上
+                    0.0f, 0.0f,
+                    1.0f, 0.0f,
+                    0.0f, 1.0f,
+                    // 三角形 2：右上、右下、左上
+                    1.0f, 1.0f,
+                    1.0f, 0.0f,
+                    0.0f, 1.0f
+            };
+
+            tips = new GameObject();
+            tips.setParent(game);
+
+            tips.addComponent(new Mesh(
+                    vertex.length / 3,
+                    new VBO(GL_ARRAY_BUFFER, vertex, GL_STATIC_DRAW,
+                            new VertexAttribPointer(0, 3, GL_FLOAT, false, 0, 0)),
+                    new VBO(GL_ARRAY_BUFFER, uv, GL_STATIC_DRAW,
+                            new VertexAttribPointer(1, 2, GL_FLOAT, false, 0, 0))
+            ));
+
+            tips.addComponent(new Material(
+                    new Program(
+                            new VertexShader(Path.of("/home/azathorpe/Projects/LWJGL/LWJGL_First/src/main/java/org/impl/azathorpe/pong/resources/vertex_v2.GLSL")),
+                            new FragmentShader(Path.of("/home/azathorpe/Projects/LWJGL/LWJGL_First/src/main/java/org/impl/azathorpe/pong/resources/frag.GLSL"))
+                    ),
+                    new Texture("/home/azathorpe/Projects/LWJGL/LWJGL_First/src/main/resources/img/defaultScene.png")
+            ));
+
+            tips.addComponent(new Transform());
+
+            tips.addComponent(new BoxCollider2D() {{
+                halfWidth = 0.5f;
+                halfHeight = 0.5f;
+            }});
+
+            addGameObject(tips);
+        }
     }
 }
