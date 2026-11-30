@@ -43,18 +43,6 @@ public class Scene {
     boolean debugEnabled = true;
     DebugRenderer debugRenderer = new DebugRenderer();
 
-    @Deprecated
-    public Scene() {
-        this.identifier = UUID.randomUUID().toString();
-        putGameObject();
-    }
-
-    @Deprecated
-    public Scene(String identifier) {
-        this.identifier = identifier;
-        putGameObject();
-    }
-
     public Scene(Game game) {
         this.identifier = UUID.randomUUID().toString();
         putGameObject(game);
