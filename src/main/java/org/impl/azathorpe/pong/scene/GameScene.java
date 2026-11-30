@@ -7,12 +7,14 @@ import com.azathorpe.game.manage.game.Game;
 import com.azathorpe.game.manage.game.Scene;
 import com.azathorpe.utils.struct.color.Pal;
 import org.impl.azathorpe.pong.entities.Ball;
+import org.impl.azathorpe.pong.entities.Obstacle;
 import org.impl.azathorpe.pong.entities.Paddle;
 import org.impl.azathorpe.pong.prefab.Menu;
 import org.lwjgl.glfw.GLFW;
 
 
 import java.awt.Color;
+import java.util.stream.IntStream;
 
 import static org.lwjgl.glfw.GLFW.*;
 import static org.lwjgl.glfw.GLFW.GLFW_KEY_DOWN;
@@ -20,7 +22,7 @@ import static org.lwjgl.glfw.GLFW.GLFW_KEY_UP;
 import static org.lwjgl.glfw.GLFW.GLFW_PRESS;
 
 public class GameScene extends Scene {
-    float playerSpeed = 0.1f;
+    float playerSpeed = 0.2f;
     public boolean freeze = false;
     GameObject remover;
 
@@ -89,6 +91,11 @@ public class GameScene extends Scene {
         this.sceneCallBackRegister(game, GLFW_KEY_ESCAPE, (myGame, key, action, mods) -> {
             if (action == GLFW_PRESS)
                 Freeze(myGame);
+        });
+
+        IntStream.rangeClosed(0, 10).forEach(i -> {
+            Obstacle obstacle = new Obstacle();
+            this.addGameObject(obstacle);
         });
     }
 
