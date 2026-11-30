@@ -29,6 +29,8 @@ public class Ball extends GameObject {
     Vector3f direction = new Vector3f(-1, 0, 0);
     float ballSpeed = 0.01f;
 
+    public boolean freeze = false;
+
     /**
      * 生成球体顶点位置数组（每顶点 3 float）
      */
@@ -118,6 +120,9 @@ public class Ball extends GameObject {
         this.addComponent(new UpdateComponent() {
             @Override
             public void input(long window) {
+                // 如果暂停渲染时...
+                if(freeze)
+                    return;
                 GameObject owner = getOwner();
 
                 Vector3f delta = new Vector3f(direction).mul(ballSpeed);

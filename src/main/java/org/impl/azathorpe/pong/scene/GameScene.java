@@ -21,6 +21,11 @@ import static org.lwjgl.glfw.GLFW.GLFW_PRESS;
 
 public class GameScene extends Scene {
     float playerSpeed = 0.5f;
+    public boolean freeze = false;
+    GameObject remover;
+
+    Paddle player1, player2;
+    Ball ball;
 
     public GameScene(Game game) {
         super(game);
@@ -28,10 +33,16 @@ public class GameScene extends Scene {
 
     @Override
     public void putGameObject(Game game) {
-        Paddle player1 = new Paddle(Pal.LIGHT_RED);
+        remover = new GameObject();
+        remover.setParent(game);
+
+        player1 = new Paddle(Pal.LIGHT_RED);
+        player1.setParent(game);
         player1.addComponent(new UpdateComponent() {
             @Override
             public void input(long window) {
+                if (freeze)
+                    return;
                 GameObject parent = getOwner();
                 Transform transform = parent.getComponent(Transform.class);
                 if (GLFW.glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS)
@@ -44,10 +55,13 @@ public class GameScene extends Scene {
         });
         player1.getComponent(Transform.class).position.set(-0.9f, 0, 0);
 
-        Paddle player2 = new Paddle(Pal.LIGHT_GREEN);
+        player2 = new Paddle(Pal.LIGHT_GREEN);
+        player2.setParent(game);
         player2.addComponent(new UpdateComponent() {
             @Override
             public void input(long window) {
+                if (freeze)
+                    return;
                 GameObject parent = getOwner();
                 Transform transform = parent.getComponent(Transform.class);
                 if (GLFW.glfwGetKey(window, GLFW_KEY_UP) == GLFW_PRESS)
@@ -60,7 +74,8 @@ public class GameScene extends Scene {
         });
         player2.getComponent(Transform.class).position.set(0.9f, 0, 0);
 
-        Ball ball = new Ball(0.02f, 24, 24, new Color(10, 120, 150));
+        ball = new Ball(0.02f, 24, 24, new Color(10, 120, 150));
+        ball.setParent(game);
 
         float aspect = (float) game.getWindow().WINDOW_WIDTH / (float) game.getWindow().WINDOW_HEIGHT;
         this.getCamera()
@@ -72,7 +87,27 @@ public class GameScene extends Scene {
         this.addGameObject(player1, player2, ball);
 
         this.sceneCallBackRegister(game, GLFW_KEY_ESCAPE, (myGame, key, action, mods) -> {
-            myGame.getCurrentScene().addGameObject(new Menu().getGameObjects());
+            if (action == GLFW_PRESS)
+                Freeze(myGame);
         });
+    }
+
+
+    public void Freeze(Game game) {
+        if (freeze) {
+            // 恢复时 把这些都删掉
+            for (GameObject obj : remover.getChildren())
+                game.getCurrentScene().removeGameObject(obj);
+            ball.freeze = false;
+            this.freeze = false;
+        } else {
+            // 暂停时 把菜单组件挂到remover上
+            ball.freeze = true;
+            this.freeze = true;
+            GameObject[] menuObj = new Menu().getGameObjects();
+            for (GameObject obj : menuObj)
+                remover.addChild(obj);
+            game.getCurrentScene().addGameObject(menuObj);
+        }
     }
 }

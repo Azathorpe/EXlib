@@ -6,6 +6,7 @@ import com.azathorpe.game.manage.Prefab;
 import com.azathorpe.game.manage.game.Game;
 import com.azathorpe.utils.struct.color.Pal;
 import org.impl.azathorpe.pong.entities.MenuBar;
+import org.impl.azathorpe.pong.scene.GameScene;
 import org.lwjgl.glfw.GLFW;
 
 import static org.lwjgl.glfw.GLFW.glfwSetWindowShouldClose;
@@ -25,7 +26,9 @@ public class Menu extends Prefab {
             @Override
             public void onMouseDown(Game game, int button) {
                 if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
-                    System.out.println("RUNNING");
+                    Game root = (Game) newGame.getRoot();
+                    GameScene gameScene = (GameScene) root.getCurrentScene();
+                    gameScene.Freeze(game);
                 }
             }
         });

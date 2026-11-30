@@ -88,6 +88,12 @@ public class GameObject {
         children.add(child);
     }
 
+    public GameObject getRoot(){
+        while(this.parent != null)
+            return getParent().getRoot();
+        return this;
+    }
+
     /**
      * 获取父
      * @return 父
