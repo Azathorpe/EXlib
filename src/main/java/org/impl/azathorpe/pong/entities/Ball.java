@@ -20,13 +20,15 @@ import java.awt.*;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Random;
 
 import static org.lwjgl.opengl.GL11C.GL_FLOAT;
 import static org.lwjgl.opengl.GL15C.GL_ARRAY_BUFFER;
 import static org.lwjgl.opengl.GL15C.GL_STATIC_DRAW;
 
 public class Ball extends GameObject {
-    Vector3f direction = new Vector3f(-1, 0, 0);
+    Random rand = new Random();
+    Vector3f direction = new Vector3f(rand.nextFloat(1), rand.nextFloat(1), 0);
     float ballSpeed = 0.01f;
 
     public boolean freeze = false;

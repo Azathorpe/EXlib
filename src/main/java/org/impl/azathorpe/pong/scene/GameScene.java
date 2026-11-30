@@ -20,7 +20,7 @@ import static org.lwjgl.glfw.GLFW.GLFW_KEY_UP;
 import static org.lwjgl.glfw.GLFW.GLFW_PRESS;
 
 public class GameScene extends Scene {
-    float playerSpeed = 0.5f;
+    float playerSpeed = 0.1f;
     public boolean freeze = false;
     GameObject remover;
 
@@ -46,10 +46,10 @@ public class GameScene extends Scene {
                 GameObject parent = getOwner();
                 Transform transform = parent.getComponent(Transform.class);
                 if (GLFW.glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS)
-                    if (transform.position.y <= 0.9)
+                    if (transform.position.y <= 0.8)
                         transform.position.add(0, 0.1f * playerSpeed, 0);
                 if (GLFW.glfwGetKey(window, GLFW_KEY_S) == GLFW_PRESS)
-                    if (transform.position.y >= -0.9)
+                    if (transform.position.y >= -0.8)
                         transform.position.add(0, -0.1f * playerSpeed, 0);
             }
         });
@@ -65,10 +65,10 @@ public class GameScene extends Scene {
                 GameObject parent = getOwner();
                 Transform transform = parent.getComponent(Transform.class);
                 if (GLFW.glfwGetKey(window, GLFW_KEY_UP) == GLFW_PRESS)
-                    if (transform.position.y <= 0.9)
+                    if (transform.position.y <= 0.8)
                         transform.position.add(0, 0.1f * playerSpeed, 0);
                 if (GLFW.glfwGetKey(window, GLFW_KEY_DOWN) == GLFW_PRESS)
-                    if (transform.position.y >= -0.9)
+                    if (transform.position.y >= -0.8)
                         transform.position.add(0, -0.1f * playerSpeed, 0);
             }
         });
