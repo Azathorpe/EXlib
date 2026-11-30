@@ -4,6 +4,7 @@ import com.azathorpe.game.gameobj.components.BoxCollider2D;
 import com.azathorpe.game.gameobj.components.base.Transform;
 import com.azathorpe.game.manage.Prefab;
 import com.azathorpe.game.manage.game.Game;
+import com.azathorpe.utils.struct.color.Pal;
 import org.impl.azathorpe.pong.entities.MenuBar;
 import org.lwjgl.glfw.GLFW;
 
@@ -17,7 +18,7 @@ public class Menu extends Prefab {
 
     @Override
     public void init() {
-        MenuBar newGame = new MenuBar((float) 100 / 255, (float) 200 / 255, (float) 100 / 255);
+        MenuBar newGame = new MenuBar(Pal.GREEN);
         addGameObject(newGame);
         newGame.getComponent(Transform.class).position.add(0, 0.3F, 0);
         newGame.addComponent(new BoxCollider2D() {
@@ -33,7 +34,7 @@ public class Menu extends Prefab {
         newGame.getComponent(BoxCollider2D.class)
                 .halfWidth = 0.3F;
 
-        MenuBar exitGame = new MenuBar((float) 200 / 255, (float) 100 / 255, (float) 100 / 255);
+        MenuBar exitGame = new MenuBar(Pal.RED);
         addGameObject(exitGame);
         exitGame.getComponent(Transform.class).position.add(0, -0.3F, 0);
         exitGame.addComponent(new BoxCollider2D() {
