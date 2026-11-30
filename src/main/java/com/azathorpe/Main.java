@@ -71,7 +71,7 @@ public class Main extends Game {
 
         @Override
         public void putGameObject(Game game) {
-            ObjectLoader.ObjModel objModel = ObjectLoader.loadObject("/home/azathorpe/Projects/LWJGL/LWJGL_First/src/main/resources/img/TestObj.obj");
+            ObjectLoader.ObjModel objModel = ObjectLoader.loadObject("/home/azathorpe/Projects/LWJGL/LWJGL_First/src/main/resources/img/monkey.obj");
 
             GameObject model = new GameObject();
             model.setParent(game);
@@ -103,6 +103,36 @@ public class Main extends Game {
             });
 
             addGameObject(model);
+
+            GameObject uper = new GameObject();
+            uper.setParent(game);
+
+            final float[] yaw = {0f};
+            float radius = 5f;
+            Vector3f target = new Vector3f(0, 0, 0);
+            float speed = 5.0f; // 弧度/秒
+            // 每帧
+            float dt = 0.016f; // 或真实帧间隔
+
+            uper.addComponent(new UpdateComponent() {
+                @Override
+                public void input(long window) {
+                    Camera camera = ((Game) uper.getRoot()).getCurrentScene().getCamera();
+
+                    yaw[0] += speed * dt;
+                    float x = target.x + radius * (float) Math.sin(yaw[0]);
+                    float z = target.z + radius * (float) Math.cos(yaw[0]);
+
+                    Vector3f eye = new Vector3f(x, 3f, z);   // y=3 固定高度
+
+                    Matrix4f view = new Matrix4f().lookAt(eye, target, new Vector3f(0, 1, 0));
+                    camera.setView(view);
+                }
+            });
+
+            uper.addComponent(new Transform());
+
+            addGameObject(uper);
         }
     }
 

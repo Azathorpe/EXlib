@@ -60,15 +60,19 @@ public class Scene {
 
     public void render() {
         for (GameObject gameObject : gameObjects) {
-            Transform transform = gameObject.getComponent(Transform.class);
-            Material material = gameObject.getComponent(Material.class);
-            Mesh mesh = gameObject.getComponent(Mesh.class);
+            Optional<Transform> transform = gameObject.getComponentSafely(Transform.class);
+            Optional<Material> material = gameObject.getComponentSafely(Material.class);
+            Optional<Mesh> mesh = gameObject.getComponentSafely(Mesh.class);
 
-            Matrix4f mvp = camera.getMVP(transform.getModel());
+            // 如果有一个没有的话, 那就不渲染这个物体了
+            if(!(transform.isPresent() && material.isPresent() && mesh.isPresent()))
+                continue;
+
+            Matrix4f mvp = camera.getMVP(transform.get().getModel());
             int mvpLocation = glGetUniformLocation(gameObject.getComponent(Material.class).getProgram().getProgramId(), "MVP");
 
             // 使用Program & Texture
-            material.useMaterial();
+            material.get().useMaterial();
 
             try (MemoryStack stack = MemoryStack.stackPush()) {
                 FloatBuffer buffer = stack.mallocFloat(16);
@@ -80,8 +84,8 @@ public class Scene {
                 glUniformMatrix4fv(mvpLocation, false, buffer);
             }
 
-            glBindVertexArray(mesh.getVao().getId());
-            glDrawArrays(GL_TRIANGLES, 0, mesh.getVertexCount());
+            glBindVertexArray(mesh.get().getVao().getId());
+            glDrawArrays(GL_TRIANGLES, 0, mesh.get().getVertexCount());
             glBindVertexArray(0);
         }
 
