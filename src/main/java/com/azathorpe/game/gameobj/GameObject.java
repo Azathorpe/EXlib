@@ -50,9 +50,23 @@ public class GameObject {
      *
      * @param component 组件实例
      */
-    public void addComponent(Component component) {
+    public Component addComponent(Component component) {
         component.setOwner(this);
         components.add(component);
+        return component;
+    }
+
+    /**
+     * 挂载组件 且 可链式操作
+     * @param component 组件
+     * @param componentClass 类
+     * @param <T> class
+     * @return 链式操作
+     */
+    public <T extends Component> T addComponent(Component component, Class<T> componentClass) {
+        component.setOwner(this);
+        components.add(component);
+        return componentClass.cast(component);
     }
 
     /**
@@ -88,25 +102,27 @@ public class GameObject {
         children.add(child);
     }
 
-    public GameObject getRoot(){
-        while(this.parent != null)
+    public GameObject getRoot() {
+        while (this.parent != null)
             return getParent().getRoot();
         return this;
     }
 
     /**
      * 获取父
+     *
      * @return 父
      */
-    public GameObject getParent(){
+    public GameObject getParent() {
         return parent;
     }
 
     /**
      * 获取孩子
+     *
      * @return 孩子
      */
-    public List<GameObject> getChildren(){
+    public List<GameObject> getChildren() {
         return children;
     }
 }

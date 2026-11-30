@@ -30,6 +30,7 @@ public class Ball extends GameObject {
     Random rand = new Random();
     Vector3f direction = new Vector3f(rand.nextFloat(1), rand.nextFloat(1), 0);
     float ballSpeed = 0.01f;
+    float curBallSpeed = 0.01f;
 
     public boolean freeze = false;
 
@@ -127,7 +128,7 @@ public class Ball extends GameObject {
                     return;
                 GameObject owner = getOwner();
 
-                Vector3f delta = new Vector3f(direction).mul(ballSpeed);
+                Vector3f delta = new Vector3f(direction).mul(curBallSpeed);
                 owner.getComponent(Transform.class).position.add(delta);
 
                 Vector3f pos = owner.getComponent(Transform.class).position;
@@ -146,6 +147,8 @@ public class Ball extends GameObject {
                     /* 重置球到中心 */
                     Game instance = GameInstance.getInstance();
                     instance.getSceneManager().switchScene(new GameScene(instance));
+                    // 且恢复默认速度
+                    curBallSpeed = ballSpeed;
                 }
             }
         });
@@ -154,8 +157,9 @@ public class Ball extends GameObject {
             @Override
             public void onEnterCollider2D(BoxCollider2D other) {
                 if (other.getOwner() instanceof Paddle) {
-                    System.out.println("Collider!!");
+                    System.out.println("Collider!! & Speed Up!!");
                     direction.x = -direction.x;
+                    curBallSpeed *= 2;
                 }
             }
         });

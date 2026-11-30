@@ -72,12 +72,13 @@ public class Paddle extends GameObject {
                 )
         ));
 
-        this.addComponent(new Transform());
-        this.getComponent(Transform.class).scale.set(2,2,0);
+        this.addComponent(new Transform(), Transform.class).scale.set(2, 2, 0);
 
-        this.addComponent(new BoxCollider2D(){});
-
-        this.getComponent(BoxCollider2D.class).halfWidth = 0.02f;
-        this.getComponent(BoxCollider2D.class).halfHeight = 0.2f;
+        this.addComponent(new BoxCollider2D() {
+            {
+                halfWidth = 0.02f;
+                halfHeight = 0.2f;
+            }
+        });
     }
 }
