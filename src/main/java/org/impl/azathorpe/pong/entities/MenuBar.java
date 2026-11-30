@@ -10,6 +10,7 @@ import com.azathorpe.game.opengl.shader.FragmentShader;
 import com.azathorpe.game.opengl.shader.Program;
 import com.azathorpe.game.opengl.shader.VertexShader;
 import com.azathorpe.utils.struct.color.Farbe;
+import com.azathorpe.utils.struct.color.FarbeN;
 import org.joml.Vector4f;
 
 import java.nio.file.Path;
@@ -44,11 +45,11 @@ public class MenuBar extends GameObject {
     }
 
     public MenuBar(Farbe farbe) {
-        Vector4f normalize = farbe.normalize();
+        FarbeN normalize = farbe.normalize();
         for (int i = 0; i < color.length; i += 3) {
-            color[i] = normalize.x;
-            color[i + 1] = normalize.y;
-            color[i + 2] = normalize.z;
+            color[i] = normalize.r;
+            color[i + 1] = normalize.g;
+            color[i + 2] = normalize.b;
         }
 
         this.addComponent(new Mesh(

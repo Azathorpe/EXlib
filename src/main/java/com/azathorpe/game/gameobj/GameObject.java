@@ -1,11 +1,14 @@
 package com.azathorpe.game.gameobj;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Optional;
 
 /**
  * 游戏Object (灵感来自团结 :p )
+ *
+ * 效率不够高时  尝试List -> HashMap
  */
 public class GameObject {
     List<Component> components = new ArrayList<>();

@@ -10,7 +10,7 @@ import java.util.Objects;
  * 0 - 255
  */
 public class Farbe {
-    int r, g, b, a;
+    public int r, g, b, a;
 
     public Farbe() {
         this.r = 0;
@@ -33,8 +33,15 @@ public class Farbe {
         this.a = a;
     }
 
-    public Vector4f normalize() {
-        return new Vector4f((float) r / 255, (float) g / 255, (float) b / 255, (float) a / 255);
+    public Farbe(FarbeN farbeN) {
+        this.r = (int) (farbeN.r * 255);
+        this.g = (int) (farbeN.g * 255);
+        this.b = (int) (farbeN.b * 255);
+        this.a = (int) (farbeN.a * 255);
+    }
+
+    public FarbeN normalize(){
+        return new FarbeN(this);
     }
 
     @Override

@@ -10,6 +10,8 @@ import com.azathorpe.game.opengl.VertexAttribPointer;
 import com.azathorpe.game.opengl.shader.FragmentShader;
 import com.azathorpe.game.opengl.shader.Program;
 import com.azathorpe.game.opengl.shader.VertexShader;
+import com.azathorpe.utils.struct.color.Farbe;
+import com.azathorpe.utils.struct.color.FarbeN;
 
 import java.nio.file.Path;
 
@@ -40,14 +42,15 @@ public class Paddle extends GameObject {
     };
 
     public Paddle() {
-        this(0, 0, 0);
+        this(new Farbe());
     }
 
-    public Paddle(float r, float g, float b) {
-        for (int i = 0; i < color.length; i += 3) {
-            color[i] = r;
-            color[i + 1] = g;
-            color[i + 2] = b;
+    public Paddle(Farbe farbe) {
+        FarbeN color = farbe.normalize();
+        for (int i = 0; i < this.color.length; i += 3) {
+            this.color[i] = color.r;
+            this.color[i + 1] = color.g;
+            this.color[i + 2] = color.b;
         }
 
         this.addComponent(new Mesh(
@@ -57,7 +60,7 @@ public class Paddle extends GameObject {
                         new VertexAttribPointer(0, 3, GL_FLOAT, false, 0, 0)
                 ),
                 new VBO(
-                        GL_ARRAY_BUFFER, color, GL_STATIC_DRAW,
+                        GL_ARRAY_BUFFER, this.color, GL_STATIC_DRAW,
                         new VertexAttribPointer(1, 3, GL_FLOAT, false, 0, 0)
                 )
         ));

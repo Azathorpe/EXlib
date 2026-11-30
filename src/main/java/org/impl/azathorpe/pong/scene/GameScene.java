@@ -5,6 +5,7 @@ import com.azathorpe.game.gameobj.components.base.Transform;
 import com.azathorpe.game.gameobj.components.UpdateComponent;
 import com.azathorpe.game.manage.game.Game;
 import com.azathorpe.game.manage.game.Scene;
+import com.azathorpe.utils.struct.color.Pal;
 import org.impl.azathorpe.pong.entities.Ball;
 import org.impl.azathorpe.pong.entities.Paddle;
 import org.impl.azathorpe.pong.prefab.Menu;
@@ -27,7 +28,7 @@ public class GameScene extends Scene {
 
     @Override
     public void putGameObject(Game game) {
-        Paddle player1 = new Paddle(150, 0, 0);
+        Paddle player1 = new Paddle(Pal.LIGHT_RED);
         player1.addComponent(new UpdateComponent() {
             @Override
             public void input(long window) {
@@ -43,7 +44,7 @@ public class GameScene extends Scene {
         });
         player1.getComponent(Transform.class).position.set(-0.9f, 0, 0);
 
-        Paddle player2 = new Paddle(0, 150, 0);
+        Paddle player2 = new Paddle(Pal.LIGHT_GREEN);
         player2.addComponent(new UpdateComponent() {
             @Override
             public void input(long window) {
