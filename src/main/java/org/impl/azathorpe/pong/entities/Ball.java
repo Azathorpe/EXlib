@@ -7,6 +7,7 @@ import com.azathorpe.game.gameobj.components.base.Transform;
 import com.azathorpe.game.gameobj.components.BoxCollider2D;
 import com.azathorpe.game.gameobj.components.UpdateComponent;
 import com.azathorpe.game.manage.game.Game;
+import com.azathorpe.game.manage.game.Window;
 import com.azathorpe.game.system.GameInstance;
 import com.azathorpe.game.opengl.VBO;
 import com.azathorpe.game.opengl.VertexAttribPointer;
@@ -122,7 +123,7 @@ public class Ball extends GameObject {
 
         this.addComponent(new UpdateComponent() {
             @Override
-            public void input(long window) {
+            public void input(Window window) {
                 // 如果暂停渲染时...
                 if(freeze)
                     return;

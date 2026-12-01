@@ -9,6 +9,7 @@ import com.azathorpe.game.gameobj.components.UpdateComponent;
 import com.azathorpe.game.manage.game.Camera;
 import com.azathorpe.game.manage.game.Game;
 import com.azathorpe.game.manage.game.Scene;
+import com.azathorpe.game.manage.game.Window;
 import com.azathorpe.game.opengl.VAO;
 import com.azathorpe.game.opengl.VBO;
 import com.azathorpe.game.opengl.VertexAttribPointer;
@@ -89,7 +90,7 @@ public class Main extends Game {
 
             uper.addComponent(new UpdateComponent() {
                 @Override
-                public void input(long window) {
+                public void input(Window window) {
                     Camera camera = ((Game) uper.getRoot()).getCurrentScene().getCamera();
 
                     yaw[0] += speed * dt;

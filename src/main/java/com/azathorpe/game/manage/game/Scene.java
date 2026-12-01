@@ -103,7 +103,7 @@ public class Scene {
         // 向所有GameObject广播操作
         for (GameObject gameObject : gameObjects)
             gameObject.getComponentSafely(UpdateComponent.class)
-                    .ifPresent(ic -> ic.input(window.getHandle()));
+                    .ifPresent(ic -> ic.input(window));
 
         // 1. 收集所有 BoxCollider2D
         List<BoxCollider2D> colliders = new ArrayList<>();
