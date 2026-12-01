@@ -46,7 +46,7 @@ public class Main extends Game {
     @Override
     protected void init() {
         getWindow().enableDepthTest = true;
-//        getSceneManager().setScene(new TestScene(this));
+        getSceneManager().setScene(new TestScene(this));
     }
 
     class TestScene extends Scene {
@@ -71,38 +71,11 @@ public class Main extends Game {
 
         @Override
         public void putGameObject(Game game) {
-            ObjectLoader.ObjModel objModel = ObjectLoader.loadObject("/home/azathorpe/Projects/LWJGL/LWJGL_First/src/main/resources/img/monkey.obj");
-
-            GameObject model = new GameObject();
-            model.setParent(game);
-            model.addComponent(new Mesh(
-                    objModel.getVertexCount(),
-                    new VBO(GL_ARRAY_BUFFER, objModel.getVerticesArray(), GL_STATIC_DRAW,
-                            new VertexAttribPointer(0, 3, GL_FLOAT, false, 0, 0)
-                    ),
-                    new VBO(GL_ARRAY_BUFFER, objModel.getUvsArray(), GL_STATIC_DRAW,
-                            new VertexAttribPointer(1, 2, GL_FLOAT, false, 0, 0)
-                    )
-            ));
-            model.addComponent(new Material(
-                    new Program(
-                            new VertexShader(Path.of("/home/azathorpe/Projects/LWJGL/LWJGL_First/src/main/java/org/impl/azathorpe/pong/resources/vertex_v2.GLSL")),
-                            new FragmentShader(Path.of("/home/azathorpe/Projects/LWJGL/LWJGL_First/src/main/java/org/impl/azathorpe/pong/resources/frag.GLSL"))
-                    ),
-//                    new Texture("/home/azathorpe/Projects/LWJGL/LWJGL_First/src/main/resources/img/quit.png")
-                    new Texture()
-            ));
-
-            model.addComponent(new Transform(), Transform.class).scale.set(1, 1, 1);
-
-            model.addComponent(new BoxCollider2D() {
-                {
-                    this.halfHeight = 0.1f;
-                    this.halfWidth = 0.1f;
-                }
-            });
-
-            addGameObject(model);
+            GameObject gameObject = ObjectLoader.loadGameObject(
+                    "/home/azathorpe/Projects/LWJGL/LWJGL_First/src/main/resources/img/monkey.obj",
+                    "/home/azathorpe/Projects/LWJGL/LWJGL_First/src/main/resources/img/brick.png");
+            gameObject.setParent(game);
+            addGameObject(gameObject);
 
             GameObject uper = new GameObject();
             uper.setParent(game);

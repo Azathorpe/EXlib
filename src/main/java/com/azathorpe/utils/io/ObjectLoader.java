@@ -1,10 +1,26 @@
 package com.azathorpe.utils.io;
 
+import com.azathorpe.game.gameobj.GameObject;
+import com.azathorpe.game.gameobj.components.base.Material;
+import com.azathorpe.game.gameobj.components.base.Mesh;
+import com.azathorpe.game.gameobj.components.base.Transform;
+import com.azathorpe.game.opengl.VBO;
+import com.azathorpe.game.opengl.VertexAttribPointer;
+import com.azathorpe.game.opengl.shader.FragmentShader;
+import com.azathorpe.game.opengl.shader.Program;
+import com.azathorpe.game.opengl.shader.Texture;
+import com.azathorpe.game.opengl.shader.VertexShader;
+
 import java.io.BufferedReader;
 import java.io.FileReader;
 import java.io.IOException;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+
+import static org.lwjgl.opengl.GL11C.GL_FLOAT;
+import static org.lwjgl.opengl.GL15C.GL_ARRAY_BUFFER;
+import static org.lwjgl.opengl.GL15C.GL_STATIC_DRAW;
 
 /**
  * OBJ 模型加载器。
@@ -13,17 +29,29 @@ import java.util.List;
  */
 public class ObjectLoader {
 
-    /** 加载结果 */
+    /**
+     * 加载结果
+     */
     public static class ObjModel {
         public final List<Float> vertices = new ArrayList<>();  // x,y,z 连续
         public final List<Float> uvs = new ArrayList<>();       // u,v 连续
         public final List<Float> normals = new ArrayList<>();   // nx,ny,nz 连续
 
-        public int getVertexCount() { return vertices.size() / 3; }
+        public int getVertexCount() {
+            return vertices.size() / 3;
+        }
 
-        public float[] getVerticesArray() { return toArray(vertices); }
-        public float[] getUvsArray()      { return toArray(uvs); }
-        public float[] getNormalsArray()  { return toArray(normals); }
+        public float[] getVerticesArray() {
+            return toArray(vertices);
+        }
+
+        public float[] getUvsArray() {
+            return toArray(uvs);
+        }
+
+        public float[] getNormalsArray() {
+            return toArray(normals);
+        }
 
         private static float[] toArray(List<Float> l) {
             float[] a = new float[l.size()];
@@ -90,25 +118,27 @@ public class ObjectLoader {
         int[] vIdx = new int[n], vtIdx = new int[n], vnIdx = new int[n];
         for (int i = 0; i < n; i++) {
             String[] comps = parts[i + 1].split("/", -1);
-            vIdx[i]  = parseIntOrMinus1(comps, 0);
+            vIdx[i] = parseIntOrMinus1(comps, 0);
             vtIdx[i] = parseIntOrMinus1(comps, 1);
             vnIdx[i] = parseIntOrMinus1(comps, 2);
 
             // 转成 0-based 绝对索引
-            vIdx[i]  = resolveIndex(vIdx[i],  rawV.size()  / 3);
+            vIdx[i] = resolveIndex(vIdx[i], rawV.size() / 3);
             vtIdx[i] = resolveIndex(vtIdx[i], rawVT.size() / 2);
             vnIdx[i] = resolveIndex(vnIdx[i], rawVN.size() / 3);
         }
 
         // 扇形三角化：以第 0 个顶点为扇心，组成 (0, i, i+1) 三角形
         for (int i = 1; i < n - 1; i++) {
-            emitVertex(vIdx[0],  vtIdx[0],  vnIdx[0],  rawV, rawVT, rawVN, out);
-            emitVertex(vIdx[i],  vtIdx[i],  vnIdx[i],  rawV, rawVT, rawVN, out);
-            emitVertex(vIdx[i+1],vtIdx[i+1],vnIdx[i+1],rawV, rawVT, rawVN, out);
+            emitVertex(vIdx[0], vtIdx[0], vnIdx[0], rawV, rawVT, rawVN, out);
+            emitVertex(vIdx[i], vtIdx[i], vnIdx[i], rawV, rawVT, rawVN, out);
+            emitVertex(vIdx[i + 1], vtIdx[i + 1], vnIdx[i + 1], rawV, rawVT, rawVN, out);
         }
     }
 
-    /** 取 comps[pos] 的整数，越界或空返回 -1 */
+    /**
+     * 取 comps[pos] 的整数，越界或空返回 -1
+     */
     private static int parseIntOrMinus1(String[] comps, int pos) {
         if (pos >= comps.length || comps[pos].isEmpty()) return -1;
         return Integer.parseInt(comps[pos]);
@@ -125,7 +155,9 @@ public class ObjectLoader {
         return count + objIndex;               // 负数：count - |objIndex|
     }
 
-    /** 把某个顶点的位置/UV/法线写入输出（UV/法线缺失时补默认值） */
+    /**
+     * 把某个顶点的位置/UV/法线写入输出（UV/法线缺失时补默认值）
+     */
     private static void emitVertex(int vIdx, int vtIdx, int vnIdx,
                                    List<Float> rawV, List<Float> rawVT, List<Float> rawVN,
                                    ObjModel out) {
@@ -154,5 +186,37 @@ public class ObjectLoader {
             out.normals.add(0f);
             out.normals.add(1f);
         }
+    }
+
+    /**
+     * 使用预设的着色器 直接加载GameObject
+     * @param path .obj路径
+     * @return GameObject
+     */
+    public static GameObject loadGameObject(String path) {
+        ObjModel objModel = loadObject(path);
+
+        GameObject gameObject = new GameObject();
+        gameObject.addComponent(new Mesh(
+                objModel.getVertexCount(),
+                new VBO(GL_ARRAY_BUFFER, objModel.getVerticesArray(), GL_STATIC_DRAW,
+                        new VertexAttribPointer(0, 3, GL_FLOAT, false, 0, 0)),
+                new VBO(GL_ARRAY_BUFFER, objModel.getUvsArray(), GL_STATIC_DRAW,
+                        new VertexAttribPointer(1, 2, GL_FLOAT, false, 0, 0)),
+                new VBO(GL_ARRAY_BUFFER, objModel.getNormalsArray(), GL_STATIC_DRAW,
+                        new VertexAttribPointer(2, 3, GL_FLOAT, false, 0, 0))
+        ));
+
+        gameObject.addComponent(new Material(
+                new Program(
+                        new VertexShader(Path.of("/home/azathorpe/Projects/LWJGL/LWJGL_First/src/main/resources/VertexShader/MainVertexShader.GLSL")),
+                        new FragmentShader(Path.of("/home/azathorpe/Projects/LWJGL/LWJGL_First/src/main/resources/FragmentShader/MainFragmentShader.GLSL"))
+                ),
+                new Texture()
+        ));
+
+        gameObject.addComponent(new Transform());
+
+        return gameObject;
     }
 }
