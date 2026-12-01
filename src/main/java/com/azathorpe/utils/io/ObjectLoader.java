@@ -249,4 +249,66 @@ public class ObjectLoader {
 
         return gameObject;
     }
+
+    /**
+     * 上传2D
+     * @param imagePath 图片路径
+     * @return GameObject
+     */
+    public static GameObject loadGameObject2D(String imagePath) {
+        // 1. 读图片宽高（不解码像素，只读头）
+        int[] size = TextureLoader.getImageSizeSTB(imagePath);
+        int w = size[0], h = size[1];
+
+        // 2. 矩形顶点（z=0，居中在原点，宽高按像素）
+        float hw = w / 2f, hh = h / 2f;
+        float[] vertices = {
+                -hw, -hh, 0f,   // 左下
+                hw, -hh, 0f,   // 右下
+                -hw,  hh, 0f,   // 左上
+                hw, -hh, 0f,   // 右下
+                hw,  hh, 0f,   // 右上
+                -hw,  hh, 0f    // 左上
+        };
+
+        // 3. UV 整图铺满（和顶点顺序一一对应）
+        float[] uvs = {
+                0f, 0f,   // 左下
+                1f, 0f,   // 右下
+                0f, 1f,   // 左上
+                1f, 0f,   // 右下
+                1f, 1f,   // 右上
+                0f, 1f    // 左上
+        };
+
+        // 4. 法线全指向 +Z（2D 平面朝屏幕）
+        float[] normals = {
+                0,0,1, 0,0,1, 0,0,1,
+                0,0,1, 0,0,1, 0,0,1
+        };
+
+        GameObject go = new GameObject();
+        go.addComponent(new Mesh(
+                6,
+                new VBO(GL_ARRAY_BUFFER, vertices, GL_STATIC_DRAW,
+                        new VertexAttribPointer(0, 3, GL_FLOAT, false, 0, 0)),
+                new VBO(GL_ARRAY_BUFFER, uvs, GL_STATIC_DRAW,
+                        new VertexAttribPointer(1, 2, GL_FLOAT, false, 0, 0)),
+                new VBO(GL_ARRAY_BUFFER, normals, GL_STATIC_DRAW,
+                        new VertexAttribPointer(2, 3, GL_FLOAT, false, 0, 0))
+        ));
+
+        // 5. 材质 + 纹理（用这张图）
+        go.addComponent(new Material(
+                new Program(
+                        new VertexShader(Path.of(".../MainVertexShader.GLSL")),
+                        new FragmentShader(Path.of(".../MainFragmentShader.GLSL"))
+                ),
+                new Texture(imagePath)
+        ));
+
+        go.addComponent(new Transform());
+        return go;
+    }
+
 }
