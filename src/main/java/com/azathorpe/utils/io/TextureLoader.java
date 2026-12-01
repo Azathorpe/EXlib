@@ -70,7 +70,17 @@ public class TextureLoader {
         return tex;
     }
 
-    public int loadTexture(Path path) {
-        return loadTexture(path.toString());
+    /**
+     * 获取图片的宽高
+     * @param path 图片路径
+     * @return width : int[0]. height : int[1]
+     */
+    public static int[] getImageSizeSTB(String path) {
+        try (MemoryStack stack = MemoryStack.stackPush()) {
+            IntBuffer w = stack.mallocInt(1), h = stack.mallocInt(1), ch = stack.mallocInt(1);
+            if (!stbi_info(path, w, h, ch))
+                throw new RuntimeException("Failed to read image info: " + path + "\n" + stbi_failure_reason());
+            return new int[]{w.get(0), h.get(0)};
+        }
     }
 }
