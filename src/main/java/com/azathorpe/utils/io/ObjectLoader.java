@@ -188,12 +188,29 @@ public class ObjectLoader {
         }
     }
 
+    /*这部分的思路是这样的
+     * 类似于渲染管线 用户如果不传入着色器和纹理 我们就用预设的*/
+
     /**
-     * 使用预设的着色器 直接加载GameObject
+     * 使用预设的着色器和紫黑格子纹理 直接加载GameObject
+     *
      * @param path .obj路径
      * @return GameObject
      */
     public static GameObject loadGameObject(String path) {
+        return loadGameObject(path, null);
+    }
+
+    public static GameObject loadGameObject(String path, String texture) {
+        return loadGameObject(
+                path,
+                texture,
+                "/home/azathorpe/Projects/LWJGL/LWJGL_First/src/main/resources/VertexShader/MainVertexShader.GLSL",
+                "/home/azathorpe/Projects/LWJGL/LWJGL_First/src/main/resources/FragmentShader/MainFragmentShader.GLSL"
+        );
+    }
+
+    public static GameObject loadGameObject(String path, String texturePath, String vertexShaderPath, String fragmentShaderPath) {
         ObjModel objModel = loadObject(path);
 
         GameObject gameObject = new GameObject();
@@ -207,13 +224,26 @@ public class ObjectLoader {
                         new VertexAttribPointer(2, 3, GL_FLOAT, false, 0, 0))
         ));
 
-        gameObject.addComponent(new Material(
-                new Program(
-                        new VertexShader(Path.of("/home/azathorpe/Projects/LWJGL/LWJGL_First/src/main/resources/VertexShader/MainVertexShader.GLSL")),
-                        new FragmentShader(Path.of("/home/azathorpe/Projects/LWJGL/LWJGL_First/src/main/resources/FragmentShader/MainFragmentShader.GLSL"))
-                ),
-                new Texture()
-        ));
+        if (texturePath != null) {
+            // 有纹理 就用用户的纹理
+            gameObject.addComponent(new Material(
+                    new Program(
+                            new VertexShader(Path.of(vertexShaderPath)),
+                            new FragmentShader(Path.of(fragmentShaderPath))
+                    ),
+                    new Texture(texturePath)
+            ));
+        }
+        else {
+            // 没有纹理就用紫黑格子
+            gameObject.addComponent(new Material(
+                    new Program(
+                            new VertexShader(Path.of(vertexShaderPath)),
+                            new FragmentShader(Path.of(fragmentShaderPath))
+                    ),
+                    new Texture()
+            ));
+        }
 
         gameObject.addComponent(new Transform());
 
