@@ -2,6 +2,7 @@ package com.azathorpe.game.manage.game;
 
 import com.azathorpe.game.gameobj.GameObject;
 import com.azathorpe.game.system.GameInstance;
+import com.azathorpe.game.system.UISystem;
 import org.lwjgl.opengl.GL;
 import org.lwjgl.system.MemoryStack;
 
@@ -30,6 +31,7 @@ public abstract class Game extends GameObject implements IGame {
     final SceneManager sceneManager = new SceneManager(null);
     final Window window = new Window();
     final Input input = new Input();
+    final UISystem uiSystem = new UISystem();
 
     @Override
     public final void initGame() {
@@ -113,6 +115,11 @@ public abstract class Game extends GameObject implements IGame {
     @Override
     public Window getWindow() {
         return window;
+    }
+
+    @Override
+    public UISystem getUISystem() {
+        return uiSystem;
     }
 
     @Override

@@ -1,5 +1,7 @@
 package com.azathorpe.game.manage.game;
 
+import com.azathorpe.game.system.UISystem;
+
 /**
  * 定义Game
  * 你可以自己实现IGame
@@ -18,6 +20,8 @@ public interface IGame {
     Input getInput();
 
     Window getWindow();
+
+    UISystem getUISystem();
 
     long getWindowHandle();
 }
