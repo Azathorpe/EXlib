@@ -301,8 +301,8 @@ public class ObjectLoader {
         // 5. 材质 + 纹理（用这张图）
         go.addComponent(new Material(
                 new Program(
-                        new VertexShader(Path.of(".../MainVertexShader.GLSL")),
-                        new FragmentShader(Path.of(".../MainFragmentShader.GLSL"))
+                        new VertexShader(Path.of("/home/azathorpe/Projects/LWJGL/LWJGL_First/src/main/resources/VertexShader/MainVertexShader.GLSL")),
+                        new FragmentShader(Path.of("/home/azathorpe/Projects/LWJGL/LWJGL_First/src/main/resources/FragmentShader/MainFragmentShader.GLSL"))
                 ),
                 new Texture(imagePath)
         ));

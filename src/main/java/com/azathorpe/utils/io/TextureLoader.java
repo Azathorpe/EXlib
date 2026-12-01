@@ -53,7 +53,7 @@ public class TextureLoader {
                 boolean white = ((x / 8) + (y / 8)) % 2 == 0;
                 if (white) {
                     data.put((byte) 0).put((byte) 0).put((byte) 0).put((byte) 255);
-                }else{
+                } else {
                     data.put((byte) 255).put((byte) 0).put((byte) 255).put((byte) 255);
                 }
             }

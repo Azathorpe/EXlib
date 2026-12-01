@@ -1,15 +1,12 @@
 package org.impl.azathorpe.pong.scene;
 
+import com.azathorpe.game.gameobj.GameObject;
 import com.azathorpe.game.gameobj.components.BoxCollider2D;
-import com.azathorpe.game.gameobj.components.base.Material;
 import com.azathorpe.game.gameobj.components.base.Transform;
 import com.azathorpe.game.manage.game.Game;
 import com.azathorpe.game.manage.game.Scene;
-import com.azathorpe.game.opengl.shader.Program;
-import com.azathorpe.game.opengl.shader.Texture;
-import com.azathorpe.utils.struct.color.Pal;
-import org.impl.azathorpe.pong.entities.MenuBar;
-import org.impl.azathorpe.pong.prefab.Menu;
+import com.azathorpe.utils.io.ObjectLoader;
+import org.joml.Matrix4f;
 import org.lwjgl.glfw.GLFW;
 
 import static org.lwjgl.glfw.GLFW.glfwSetWindowShouldClose;
@@ -21,7 +18,18 @@ public class MenuScene extends Scene {
 
     @Override
     public void putGameObject(Game game) {
-        MenuBar newGame = new MenuBar(Pal.GREEN);
+        Matrix4f projection = this.getCamera().getProjection();
+        float zoom = 0.4f;   // 1 = 正常，>1 放大，<1 缩小
+        float halfW = (float) 800 / 2 / zoom;
+        float halfH = (float) 600 / 2 / zoom;
+        projection.identity().ortho(
+                -halfW, halfW,   // x 范围
+                -halfH, halfH,   // y 范围
+                -1, 1
+        );
+        this.getCamera().setProjection(projection);
+
+        GameObject newGame = ObjectLoader.loadGameObject2D("/home/azathorpe/Projects/LWJGL/LWJGL_First/src/main/resources/img/start.png");
         newGame.setParent(game);
         addGameObject(newGame);
         newGame.getComponent(Transform.class).position.add(0, 0.3F, 0);
@@ -39,13 +47,12 @@ public class MenuScene extends Scene {
             }
         });
         newGame.getComponent(BoxCollider2D.class)
-                .halfHeight = 0.15F;
+                .halfHeight = 100F;
         newGame.getComponent(BoxCollider2D.class)
-                .halfWidth = 0.3F;
-        newGame.getComponent(Material.class)
-                .setTexture(new Texture("/home/azathorpe/Projects/LWJGL/LWJGL_First/src/main/resources/img/start.png"));
+                .halfWidth = 200F;
+        newGame.getComponent(Transform.class).position.add(0, 200F, 0);
 
-        MenuBar exitGame = new MenuBar(Pal.RED);
+        GameObject exitGame = ObjectLoader.loadGameObject2D("/home/azathorpe/Projects/LWJGL/LWJGL_First/src/main/resources/img/quit.png");
         exitGame.setParent(game);
         addGameObject(exitGame);
         exitGame.getComponent(Transform.class).position.add(0, -0.3F, 0);
@@ -60,10 +67,9 @@ public class MenuScene extends Scene {
             }
         });
         exitGame.getComponent(BoxCollider2D.class)
-                .halfHeight = 0.15F;
+                .halfHeight = 100F;
         exitGame.getComponent(BoxCollider2D.class)
-                .halfWidth = 0.3F;
-        exitGame.getComponent(Material.class)
-                .setTexture(new Texture("/home/azathorpe/Projects/LWJGL/LWJGL_First/src/main/resources/img/quit.png"));
+                .halfWidth = 200F;
+        exitGame.getComponent(Transform.class).position.add(0, -200F, 0);
     }
 }

@@ -29,7 +29,7 @@ import static org.lwjgl.opengl.GL15C.GL_STATIC_DRAW;
 
 public class Ball extends GameObject {
     Random rand = new Random();
-    Vector3f direction = new Vector3f(rand.nextFloat(1), rand.nextFloat(1), 0);
+    Vector3f direction = new Vector3f(1, rand.nextFloat(1), 0);
     float ballSpeed = 0.01f;
     float curBallSpeed = 0.01f;
 
