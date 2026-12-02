@@ -1,6 +1,7 @@
 package com.azathorpe.game.system.ui;
 
 import com.azathorpe.game.manage.game.Scene;
+import com.azathorpe.game.manage.game.Window;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -16,8 +17,21 @@ public class UISystem {
      * (Tips: 另一个局部UI层分发到了Scene上)
      */
     List<UILayer> globalLayers = new ArrayList<>();
+    private final UIRenderer renderer = new UIRenderer();
+    private boolean initialized = false;
 
     public UISystem() {
+    }
+
+
+    public void init(Window window) {
+        int w = window.WINDOW_WIDTH, h = window.WINDOW_HEIGHT;
+        renderer.init(w, h);
+        initialized = true;
+    }
+
+    public void resize(int width, int height) {
+        renderer.resize(width, height);
     }
 
     /**
@@ -31,6 +45,7 @@ public class UISystem {
      * 渲染
      */
     public void render(Scene curScene) {
+        renderer.begin();
         // 依照Layers绘制
         // 这里需要加上Scene内部的Layer一起考虑
         int sceneIndex = 0;
@@ -50,6 +65,7 @@ public class UISystem {
             curScene.getUiLayers().get(sceneIndex).render();
             sceneIndex++;
         }
+        renderer.end();
     }
 
     public void addGlobalLayer(UILayer uiLayer) {

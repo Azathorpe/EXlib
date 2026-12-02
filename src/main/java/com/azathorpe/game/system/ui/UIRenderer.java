@@ -1,0 +1,169 @@
+package com.azathorpe.game.system.ui;
+
+import com.azathorpe.game.opengl.shader.Texture;
+import org.joml.Matrix4f;
+import org.joml.Vector4f;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import static org.lwjgl.opengl.GL11.*;
+import static org.lwjgl.opengl.GL13.*;
+import static org.lwjgl.opengl.GL15.*;
+import static org.lwjgl.opengl.GL20.*;
+import static org.lwjgl.opengl.GL20C.glAttachShader;
+import static org.lwjgl.opengl.GL20C.glCompileShader;
+import static org.lwjgl.opengl.GL20C.glShaderSource;
+import static org.lwjgl.opengl.GL30.*;
+
+/**
+ * UI 合批渲染器：按纹理分组，同纹理一次 draw。
+ * 顶点格式：x, y, u, v, r, g, b, a（8 float）
+ */
+public class UIRenderer {
+    private static final int FLOATS_PER_VERTEX = 8;
+
+    private final Matrix4f projection = new Matrix4f();
+    private int vao, vbo, program;
+    private int uProjectionLoc, uTextureLoc;
+    private int maxVertices = 4096;
+    private float[] vertexBuffer = new float[maxVertices * FLOATS_PER_VERTEX];
+    private int vertexCount = 0;
+
+    // 按纹理分组：纹理ID → 顶点列表
+    private final Map<Integer, List<Float>> batches = new HashMap<>();
+
+    public void init(int width, int height) {
+        resize(width, height);
+
+        // VAO/VBO
+        vao = glGenVertexArrays();
+        vbo = glGenBuffers();
+        glBindVertexArray(vao);
+        glBindBuffer(GL_ARRAY_BUFFER, vbo);
+        glBufferData(GL_ARRAY_BUFFER, (long) maxVertices * FLOATS_PER_VERTEX * Float.BYTES, GL_DYNAMIC_DRAW);
+
+        int stride = FLOATS_PER_VERTEX * Float.BYTES;
+        glVertexAttribPointer(0, 2, GL_FLOAT, false, stride, 0);                 // 位置
+        glEnableVertexAttribArray(0);
+        glVertexAttribPointer(1, 2, GL_FLOAT, false, stride, 2 * Float.BYTES);   // UV
+        glEnableVertexAttribArray(1);
+        glVertexAttribPointer(2, 4, GL_FLOAT, false, stride, 4 * Float.BYTES);   // 颜色
+        glEnableVertexAttribArray(2);
+
+        glBindVertexArray(0);
+        glBindBuffer(GL_ARRAY_BUFFER, 0);
+
+        program = glCreateProgram();
+
+        try {
+            // 顶点着色器
+            int vertex = glCreateShader(GL_VERTEX_SHADER);
+            glAttachShader(program, vertex);
+            // FIXME: 这里不能用绝对路径的
+            glShaderSource(vertex, Files.readString(Path.of("/home/azathorpe/Projects/LWJGL/LWJGL_First/src/main/resources/VertexShader/ui.vertex.GLSL")));
+            glCompileShader(vertex);
+            if (glGetShaderi(vertex, GL_COMPILE_STATUS) == GL_FALSE)
+                throw new RuntimeException("UI vertex shader failed:\n" + glGetShaderInfoLog(vertex));
+
+            int frag = glCreateShader(GL_FRAGMENT_SHADER);
+            glAttachShader(program, frag);
+            // FIXME: 这里不能用绝对路径的
+            glShaderSource(frag, Files.readString(Path.of("/home/azathorpe/Projects/LWJGL/LWJGL_First/src/main/resources/FragmentShader/ui.frag.GLSL")));
+            glCompileShader(frag);
+            if (glGetShaderi(frag, GL_COMPILE_STATUS) == GL_FALSE)
+                throw new RuntimeException("UI vertex shader failed:\n" + glGetShaderInfoLog(vertex));
+
+            glLinkProgram(program);
+            if (glGetProgrami(program, GL_LINK_STATUS) == GL_FALSE)
+                throw new RuntimeException("UI program link failed:\n" + glGetProgramInfoLog(program));
+            glDeleteShader(vertex);
+            glDeleteShader(frag);
+
+            uProjectionLoc = glGetUniformLocation(program, "uProjection");
+            uTextureLoc = glGetUniformLocation(program, "uTexture");
+        } catch (IOException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    public void resize(int width, int height) {
+        projection.identity().ortho(0, width, height, 0, -1, 1);   // y 翻转
+    }
+
+    public void begin() {
+        batches.clear();
+        glDisable(GL_DEPTH_TEST);
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+
+        glUseProgram(program);
+        try (var stack = org.lwjgl.system.MemoryStack.stackPush()) {
+            var buf = stack.mallocFloat(16);
+            projection.get(buf);
+            glUniformMatrix4fv(uProjectionLoc, false, buf);
+        }
+        glUniform1i(uTextureLoc, 0);
+    }
+
+    /**
+     * 加一个矩形（屏幕坐标）
+     */
+    public void drawQuad(Texture tex, float x, float y, float w, float h,
+                         float u0, float v0, float u1, float v1, Vector4f color) {
+        if (tex == null) return;
+        List<Float> verts = batches.computeIfAbsent(tex.getTextureId(), k -> new ArrayList<>());
+        // UI 左上 → 纹理左上(v1)；UI 左下 → 纹理左下(v0)
+        addVertex(verts, x,     y,     u0, v1, color);   // 左上
+        addVertex(verts, x + w, y,     u1, v1, color);   // 右上
+        addVertex(verts, x,     y + h, u0, v0, color);   // 左下
+        addVertex(verts, x + w, y,     u1, v1, color);   // 右上
+        addVertex(verts, x + w, y + h, u1, v0, color);   // 右下
+        addVertex(verts, x,     y + h, u0, v0, color);   // 左下
+    }
+
+    private void addVertex(List<Float> list, float x, float y, float u, float v, Vector4f c) {
+        list.add(x);
+        list.add(y);
+        list.add(u);
+        list.add(v);
+        list.add(c.x);
+        list.add(c.y);
+        list.add(c.z);
+        list.add(c.w);
+    }
+
+    public void end() {
+        // 按纹理批次 draw
+        for (var entry : batches.entrySet()) {
+            int texId = entry.getKey();
+            List<Float> verts = entry.getValue();
+            if (verts.isEmpty()) continue;
+
+            float[] arr = new float[verts.size()];
+            for (int i = 0; i < arr.length; i++) arr[i] = verts.get(i);
+
+            glActiveTexture(GL_TEXTURE0);
+            glBindTexture(GL_TEXTURE_2D, texId);
+
+            glBindVertexArray(vao);
+            glBindBuffer(GL_ARRAY_BUFFER, vbo);
+            glBufferSubData(GL_ARRAY_BUFFER, 0, arr);
+            glDrawArrays(GL_TRIANGLES, 0, arr.length / FLOATS_PER_VERTEX);
+            glBindVertexArray(0);
+        }
+        batches.clear();
+
+        glDisable(GL_BLEND);
+        glEnable(GL_DEPTH_TEST);
+    }
+
+    public Matrix4f getProjection() {
+        return projection;
+    }
+}
