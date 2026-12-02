@@ -1,9 +1,21 @@
-package com.azathorpe.game.system;
+package com.azathorpe.game.system.ui;
+
+import com.azathorpe.game.manage.game.Scene;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.TreeSet;
 
 /**
  * UI系统
  */
 public class UISystem {
+    /**
+     * 全局UI层
+     * (Tips: 另一个局部UI层分发到了Scene上)
+     */
+    List<UILayer> globalLayers = new ArrayList<>();
 
     public UISystem() {
     }
@@ -11,7 +23,7 @@ public class UISystem {
     /**
      * 逻辑上的更新(碰撞判定之类的)
      */
-    public void update(){
+    public void update() {
 
     }
 

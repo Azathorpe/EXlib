@@ -1,6 +1,6 @@
 package com.azathorpe.game.manage.game;
 
-import com.azathorpe.game.system.UISystem;
+import com.azathorpe.game.system.ui.UISystem;
 
 /**
  * 定义Game

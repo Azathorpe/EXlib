@@ -14,6 +14,7 @@ import com.azathorpe.game.opengl.shader.Program;
 import com.azathorpe.game.opengl.shader.Texture;
 import com.azathorpe.game.opengl.shader.VertexShader;
 import com.azathorpe.game.system.PhysicsSystem;
+import com.azathorpe.game.system.ui.UILayer;
 import org.joml.Matrix4f;
 import org.lwjgl.system.MemoryStack;
 
@@ -30,10 +31,17 @@ import static org.lwjgl.opengl.GL30C.glBindVertexArray;
  * 场景
  */
 public class Scene {
+    // 唯一标识符
     private final String identifier;
 
+    // 物体
     List<GameObject> gameObjects = new ArrayList<>();
+    // 物理系统
     private final PhysicsSystem physics = new PhysicsSystem();
+
+    // Scene级UI(会随着Scene的生命周期)
+    private final List<UILayer> uiLayers = new ArrayList<>();
+
     Camera camera = new Camera();
 
     // Scene 的按键回调
@@ -124,6 +132,9 @@ public class Scene {
         // 清除所有物体
         gameObjects.clear();
 
+        // 清除UI
+        uiLayers.clear();
+
         // 清除所有回调
         sceneCallBack.forEach((k, v) -> {
             v.forEach((listener) -> game.getInput().unregister(k, listener));
@@ -172,6 +183,10 @@ public class Scene {
 
     public String getIdentifier() {
         return identifier;
+    }
+
+    public List<UILayer> getUiLayers() {
+        return uiLayers;
     }
 
     static class defaultScene extends Scene {

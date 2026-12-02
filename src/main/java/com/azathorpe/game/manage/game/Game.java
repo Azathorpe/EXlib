@@ -2,7 +2,7 @@ package com.azathorpe.game.manage.game;
 
 import com.azathorpe.game.gameobj.GameObject;
 import com.azathorpe.game.system.GameInstance;
-import com.azathorpe.game.system.UISystem;
+import com.azathorpe.game.system.ui.UISystem;
 import org.lwjgl.opengl.GL;
 import org.lwjgl.system.MemoryStack;
 
@@ -18,13 +18,13 @@ import static org.lwjgl.system.MemoryStack.stackPush;
 
 /**
  * 我们使用Game类来管理所有的输入 输出 渲染...
- *
+ * <p>
  * 此处继承GameObject有两种方案
  * 1. 作为根节点
- *    这个方案不需要用户调用get
+ * 这个方案不需要用户调用get
  * 2. 额外实例化一个GameObject
- *    这个方案需要用户调用get
- *    但是可能会对未知的开销节省
+ * 这个方案需要用户调用get
+ * 但是可能会对未知的开销节省
  */
 public abstract class Game extends GameObject implements IGame {
     // TODO: 可以设置一个初始Scene, 让用户知道必须要放一个Scene进去才可以
@@ -78,7 +78,7 @@ public abstract class Game extends GameObject implements IGame {
             glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT); // clear the framebuffer
 
             getCurrentScene().render();
-            uiSystem.render();
+            uiSystem.render(getCurrentScene());
 
             uiSystem.update();
             input.update(this);
