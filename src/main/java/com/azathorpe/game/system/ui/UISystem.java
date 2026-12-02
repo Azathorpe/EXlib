@@ -86,6 +86,14 @@ public class UISystem {
         renderer.end();
     }
 
+    public boolean handleInput(UIInputEvent event) {
+        if (!initialized) return false;
+        for (int i = globalLayers.size() - 1; i >= 0; i--) {
+            if (globalLayers.get(i).handleInput(event, input.mouseX, input.mouseY)) return true;
+        }
+        return false;
+    }
+
     public void addGlobalLayer(UILayer uiLayer) {
         globalLayers.add(uiLayer);
         // sort

@@ -43,6 +43,26 @@ public class UILayer {
     }
 
     /**
+     * 命中测试：从上层往下（后加的在上），命中即返回
+     */
+    public boolean hitTest(float x, float y) {
+        if (!visible) return false;
+        for (int i = children.size() - 1; i >= 0; i--) {
+            if (children.get(i).hitTest(x, y)) return true;
+        }
+        return false;
+    }
+
+    public boolean handleInput(UIInputEvent event, float x, float y) {
+        if (!visible) return false;
+        for (int i = children.size() - 1; i >= 0; i--) {
+            if (children.get(i).handleInput(event, x, y)) return true;
+        }
+        return false;
+    }
+
+
+    /**
      * 渲染：收集 quad 到 renderer（合批）
      */
     public void render(UIRenderer r) {
