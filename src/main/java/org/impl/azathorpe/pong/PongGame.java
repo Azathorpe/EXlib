@@ -12,9 +12,14 @@ public class PongGame extends Game {
     public void init() {
         getSceneManager().setScene(new MenuScene(this));
         UILayer layer1 = new UILayer("layer-1", 20);
-        layer1.add(new UIButton(100, 75, 100, 100));
+        layer1.add(new UIButton(100, 75, 100, 100){{
+            setOnClick(() -> {
+                System.out.println("clicked");
+            });
+        }});
         UILayer layer2 = new UILayer("layer-2", -10);
         layer2.add(new UIButton(100, 125, 100, 100, new Texture("/home/azathorpe/Projects/LWJGL/LWJGL_First/src/main/resources/img/brick.png")));
+
 
         getUISystem().addGlobalLayer(layer1);
         getUISystem().addGlobalLayer(layer2);

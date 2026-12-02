@@ -17,6 +17,8 @@ import com.azathorpe.game.opengl.shader.FragmentShader;
 import com.azathorpe.game.opengl.shader.Program;
 import com.azathorpe.game.opengl.shader.Texture;
 import com.azathorpe.game.opengl.shader.VertexShader;
+import com.azathorpe.game.system.ui.UILayer;
+import com.azathorpe.game.system.ui.uis.UIButton;
 import com.azathorpe.utils.io.ObjectLoader;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
@@ -46,8 +48,19 @@ import static org.lwjgl.system.MemoryUtil.*;
 public class Main extends Game {
     @Override
     protected void init() {
-        getWindow().enableDepthTest = true;
         getSceneManager().setScene(new TestScene(this));
+        UILayer layer1 = new UILayer("layer-1", 20);
+        layer1.add(new UIButton(100, 75, 100, 100){{
+            setOnClick(() -> {
+                System.out.println("clicked");
+            });
+        }});
+        UILayer layer2 = new UILayer("layer-2", -10);
+        layer2.add(new UIButton(100, 125, 100, 100, new Texture("/home/azathorpe/Projects/LWJGL/LWJGL_First/src/main/resources/img/brick.png")));
+
+
+        getUISystem().addGlobalLayer(layer1);
+        getUISystem().addGlobalLayer(layer2);
     }
 
     class TestScene extends Scene {

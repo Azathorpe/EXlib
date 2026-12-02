@@ -53,10 +53,10 @@ public class UILayer {
         return false;
     }
 
-    public boolean handleInput(UIInputEvent event, float x, float y) {
+    public boolean handleInput(UIInputEvent event, UIMouseType mouseType, float x, float y) {
         if (!visible) return false;
         for (int i = children.size() - 1; i >= 0; i--) {
-            if (children.get(i).handleInput(event, x, y)) return true;
+            if (children.get(i).handleInput(event, mouseType, x, y)) return true;
         }
         return false;
     }

@@ -42,14 +42,6 @@ public abstract class Game extends GameObject implements IGame {
         GL.createCapabilities();
         sceneManager.setScene(new Scene.defaultScene(this));
 
-        // FIXME: 这里需要抽象为对window的设置
-//        if (window.enableDepthTest) {
-//             Enable depth test
-//            glEnable(GL_DEPTH_TEST);
-//             Accept fragment if it closer to the camera than the former one
-//            glDepthFunc(GL_LESS);
-//        }
-
         // 设置视点
         try (MemoryStack stack = stackPush()) {
             IntBuffer w = stack.mallocInt(1);

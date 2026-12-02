@@ -3,11 +3,15 @@ package com.azathorpe.game.system.ui;
 import com.azathorpe.game.manage.game.Scene;
 import com.azathorpe.game.manage.game.Window;
 import org.lwjgl.glfw.GLFW;
+import org.lwjgl.glfw.GLFWMouseButtonCallback;
 
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.TreeSet;
+
+import static org.lwjgl.glfw.GLFW.glfwSetFramebufferSizeCallback;
+import static org.lwjgl.glfw.GLFW.glfwSetMouseButtonCallback;
 
 /**
  * UI系统
@@ -30,6 +34,45 @@ public class UISystem {
         int w = window.WINDOW_WIDTH, h = window.WINDOW_HEIGHT;
         renderer.init(w, h);
         initialized = true;
+
+        // 注册系统级的UI回调
+        // TODO : find way to shorten
+        glfwSetMouseButtonCallback(window.getHandle(), new GLFWMouseButtonCallback() {
+            @Override
+            public void invoke(long window, int button, int action, int mods) {
+                if (button == GLFW.GLFW_MOUSE_BUTTON_1) {
+                    if (action == GLFW.GLFW_PRESS) {
+                        handleInput(UIInputEvent.MOUSE_DOWN, UIMouseType.MOUSE_1);
+                        handleInput(UIInputEvent.CLICK, UIMouseType.MOUSE_1);
+                    } else
+                        handleInput(UIInputEvent.MOUSE_UP, UIMouseType.MOUSE_1);
+                } else if (button == GLFW.GLFW_MOUSE_BUTTON_2) {
+                    if (action == GLFW.GLFW_PRESS) {
+                        handleInput(UIInputEvent.MOUSE_DOWN, UIMouseType.MOUSE_2);
+                        handleInput(UIInputEvent.CLICK, UIMouseType.MOUSE_2);
+                    } else
+                        handleInput(UIInputEvent.MOUSE_UP, UIMouseType.MOUSE_2);
+                } else if (button == GLFW.GLFW_MOUSE_BUTTON_3) {
+                    if (action == GLFW.GLFW_PRESS) {
+                        handleInput(UIInputEvent.MOUSE_DOWN, UIMouseType.MOUSE_3);
+                        handleInput(UIInputEvent.CLICK, UIMouseType.MOUSE_3);
+                    } else
+                        handleInput(UIInputEvent.MOUSE_UP, UIMouseType.MOUSE_3);
+                } else if (button == GLFW.GLFW_MOUSE_BUTTON_4) {
+                    if (action == GLFW.GLFW_PRESS) {
+                        handleInput(UIInputEvent.MOUSE_DOWN, UIMouseType.MOUSE_4);
+                        handleInput(UIInputEvent.CLICK, UIMouseType.MOUSE_4);
+                    } else
+                        handleInput(UIInputEvent.MOUSE_UP, UIMouseType.MOUSE_4);
+                } else if (button == GLFW.GLFW_MOUSE_BUTTON_5) {
+                    if (action == GLFW.GLFW_PRESS) {
+                        handleInput(UIInputEvent.MOUSE_DOWN, UIMouseType.MOUSE_5);
+                        handleInput(UIInputEvent.CLICK, UIMouseType.MOUSE_5);
+                    } else
+                        handleInput(UIInputEvent.MOUSE_UP, UIMouseType.MOUSE_5);
+                }
+            }
+        });
     }
 
     public void resize(int width, int height) {
@@ -86,10 +129,11 @@ public class UISystem {
         renderer.end();
     }
 
-    public boolean handleInput(UIInputEvent event) {
+    public boolean handleInput(UIInputEvent event, UIMouseType mouseType) {
+        // TODO: 也要为Scene级分发Input
         if (!initialized) return false;
         for (int i = globalLayers.size() - 1; i >= 0; i--) {
-            if (globalLayers.get(i).handleInput(event, input.mouseX, input.mouseY)) return true;
+            if (globalLayers.get(i).handleInput(event, mouseType, input.mouseX, input.mouseY)) return true;
         }
         return false;
     }

@@ -12,8 +12,8 @@ public class UIButton extends UIElement {
     private boolean isHovered, isPressed;
 
     // 无纹理：用纯色画（调试/占位用）
-    private Vector4f normalColor  = new Vector4f(0.2f, 0.6f, 1.0f, 1.0f);
-    private Vector4f hoverColor   = new Vector4f(0.3f, 0.7f, 1.0f, 1.0f);
+    private Vector4f normalColor = new Vector4f(0.2f, 0.6f, 1.0f, 1.0f);
+    private Vector4f hoverColor = new Vector4f(0.3f, 0.7f, 1.0f, 1.0f);
     private Vector4f pressedColor = new Vector4f(0.1f, 0.4f, 0.8f, 1.0f);
 
     public UIButton(float x, float y, float w, float h, Texture normal) {
@@ -24,16 +24,22 @@ public class UIButton extends UIElement {
     public UIButton(float x, float y, float w, float h,
                     Texture normal, Texture hover, Texture pressed) {
         super(x, y, w, h);
-        this.normal = normal; this.hover = hover; this.pressed = pressed;
+        this.normal = normal;
+        this.hover = hover;
+        this.pressed = pressed;
         this.current = normal;
     }
 
-    /** 纯色按钮（无纹理） */
+    /**
+     * 纯色按钮（无纹理）
+     */
     public UIButton(float x, float y, float w, float h) {
         super(x, y, w, h);
     }
 
-    public void setOnClick(Runnable r) { this.onClick = r; }
+    public void setOnClick(Runnable r) {
+        this.onClick = r;
+    }
 
     @Override
     public void update(float dt, UIInput input) {
@@ -57,17 +63,26 @@ public class UIButton extends UIElement {
     }
 
     @Override
-    public boolean handleInput(UIInputEvent event, float px, float py) {
+    public boolean handleInput(UIInputEvent event, UIMouseType mouseType, float px, float py) {
         if (!enabled || !hitTest(px, py)) return false;
         switch (event) {
-            case MOUSE_DOWN -> { isPressed = true; if (current != null) current = pressed; return true; }
+            case MOUSE_DOWN -> {
+                isPressed = true;
+                if (current != null) current = pressed;
+                return true;
+            }
             case MOUSE_UP -> {
                 isPressed = false;
                 if (current != null) current = isHovered ? hover : normal;
                 return true;
             }
-            case CLICK -> { if (onClick != null) onClick.run(); return true; }
-            default -> { return false; }
+            case CLICK -> {
+                if (onClick != null) onClick.run();
+                return true;
+            }
+            default -> {
+                return false;
+            }
         }
     }
 }

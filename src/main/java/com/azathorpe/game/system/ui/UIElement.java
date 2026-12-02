@@ -38,7 +38,7 @@ public abstract class UIElement {
     /**
      * 处理输入，返回是否消费
      */
-    public boolean handleInput(UIInputEvent event, float px, float py) {
+    public boolean handleInput(UIInputEvent event, UIMouseType mouseType, float px, float py) {
         return false;
     }
 
