@@ -83,7 +83,7 @@ public abstract class Game extends GameObject implements IGame {
             getCurrentScene().render();
             uiSystem.render(getCurrentScene());
 
-            uiSystem.update();
+            uiSystem.update(window, getCurrentScene());
             input.update(this);
             getCurrentScene().update(getWindow());
 

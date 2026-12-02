@@ -72,4 +72,8 @@ public class MenuScene extends Scene {
                 .halfWidth = 200F;
         exitGame.getComponent(Transform.class).position.add(0, -200F, 0);
     }
+
+    @Override
+    public void putGameSceneUI(Game game) {
+    }
 }

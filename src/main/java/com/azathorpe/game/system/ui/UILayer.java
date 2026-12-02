@@ -31,9 +31,9 @@ public class UILayer {
         children.clear();
     }
 
-    public void update(float dt) {
+    public void update(float dt, UIInput input) {
         if (!visible) return;
-        for (UIElement e : children) e.update(dt);
+        for (UIElement e : children) e.update(dt, input);
     }
 
     /**
@@ -49,5 +49,9 @@ public class UILayer {
      */
     protected void render() {
 
+    }
+
+    public int getPriority() {
+        return priority;
     }
 }

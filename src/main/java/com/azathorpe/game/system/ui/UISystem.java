@@ -2,6 +2,7 @@ package com.azathorpe.game.system.ui;
 
 import com.azathorpe.game.manage.game.Scene;
 import com.azathorpe.game.manage.game.Window;
+import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -18,6 +19,7 @@ public class UISystem {
      */
     List<UILayer> globalLayers = new ArrayList<>();
     private final UIRenderer renderer = new UIRenderer();
+    private final UIInput input = new UIInput();
     private boolean initialized = false;
 
     public UISystem() {
@@ -35,10 +37,26 @@ public class UISystem {
     }
 
     /**
-     * 逻辑上的更新(碰撞判定之类的)
+     * 逻辑上的更新(鼠标判定之类的)
      */
-    public void update() {
+    public void update(Window window, Scene curScene) {
+        // 获取当前鼠标的位置
+        if (!initialized) return;
+        // 读鼠标屏幕坐标
+        try (var stack = org.lwjgl.system.MemoryStack.stackPush()) {
+            var mx = stack.mallocDouble(1);
+            var my = stack.mallocDouble(1);
+            GLFW.glfwGetCursorPos(window.getHandle(), mx, my);
+            input.mouseX = (float) mx.get(0);
+            input.mouseY = (float) my.get(0);
+        }
+        input.mouseDown = GLFW.glfwGetMouseButton(window.getHandle(), GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
 
+        // 发送消息到所有UILayer
+        for (UILayer layer : globalLayers)
+            layer.update(0.016f, input);
+        for (UILayer layer : curScene.getUiLayers())
+            layer.update(0.016f, input);
     }
 
     /**

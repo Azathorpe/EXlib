@@ -15,13 +15,29 @@ public abstract class UIElement {
     /**
      * 每帧更新（动画、hover 等），默认空
      */
-    public void update(float dt) {
+    public void update(float dt, UIInput input) {
     }
 
     /**
      * 渲染：把自身 quad 交给 renderer
      */
     public abstract void render(UIRenderer r);
+
+    /**
+     * 命中测试（屏幕坐标）
+     */
+    public boolean hitTest(float px, float py) {
+        return visible && enabled
+                && px >= x && px <= x + width
+                && py >= y && py <= y + height;
+    }
+
+    /**
+     * 处理输入，返回是否消费
+     */
+    public boolean handleInput(UIInputEvent event, float px, float py) {
+        return false;
+    }
 
 
     public float getX() {

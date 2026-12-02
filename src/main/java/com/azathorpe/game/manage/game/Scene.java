@@ -161,6 +161,23 @@ public class Scene {
         return gameObjects.toArray(new GameObject[0]);
     }
 
+    public void addSceneUI(UILayer... uils) {
+        for (UILayer uiLayer : uils) {
+            uiLayers.add(uiLayer);
+        }
+        uiLayers.sort(Comparator.comparingInt(UILayer::getPriority));
+    }
+
+    public void removeSceneUI(UILayer... uils) {
+        for (UILayer uiLayer : uils)
+            uiLayers.remove(uiLayer);
+    }
+
+    public UILayer[] getUILayers() {
+        return uiLayers.toArray(new UILayer[0]);
+    }
+
+
     /**
      * 放置物体调用这个方法
      */
@@ -168,8 +185,10 @@ public class Scene {
 
     }
 
-    @Deprecated
-    public void putGameObject() {
+    /**
+     * 设置UI调用这个方法
+     */
+    public void putGameSceneUI(Game game) {
 
     }
 
