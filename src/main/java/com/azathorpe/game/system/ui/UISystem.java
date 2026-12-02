@@ -71,16 +71,16 @@ public class UISystem {
             // 先把同级的所有Scene级UI渲染出来
             while (curScene.getUiLayers().size() > sceneIndex &&
                     curScene.getUiLayers().get(sceneIndex).priority <= globalLayers.get(i).priority) {
-                curScene.getUiLayers().get(sceneIndex).render();
+                curScene.getUiLayers().get(sceneIndex).render(renderer);
                 sceneIndex++;
             }
             // 再渲染一层全局UI
-            globalLayers.get(i).render();
+            globalLayers.get(i).render(renderer);
         }
         // 把没渲染完的Scene UI渲染出来
         // Render all Scene UI which not finish yet
         while (curScene.getUiLayers().size() > sceneIndex) {
-            curScene.getUiLayers().get(sceneIndex).render();
+            curScene.getUiLayers().get(sceneIndex).render(renderer);
             sceneIndex++;
         }
         renderer.end();
@@ -89,6 +89,6 @@ public class UISystem {
     public void addGlobalLayer(UILayer uiLayer) {
         globalLayers.add(uiLayer);
         // sort
-        globalLayers.sort(Comparator.comparingInt(o -> o.priority));
+        globalLayers.sort((o1, o2) -> Integer.compare(o1.priority, o2.priority));
     }
 }

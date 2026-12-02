@@ -54,11 +54,13 @@ public class Scene {
     public Scene(Game game) {
         this.identifier = UUID.randomUUID().toString();
         putGameObject(game);
+        putGameSceneUI(game);
     }
 
     public Scene(Game game, String identifier) {
         this.identifier = identifier;
         putGameObject(game);
+        putGameSceneUI(game);
     }
 
     public void render() {
@@ -165,18 +167,13 @@ public class Scene {
         for (UILayer uiLayer : uils) {
             uiLayers.add(uiLayer);
         }
-        uiLayers.sort(Comparator.comparingInt(UILayer::getPriority));
+        uiLayers.sort(Comparator.comparingInt(o -> o.priority));
     }
 
     public void removeSceneUI(UILayer... uils) {
         for (UILayer uiLayer : uils)
             uiLayers.remove(uiLayer);
     }
-
-    public UILayer[] getUILayers() {
-        return uiLayers.toArray(new UILayer[0]);
-    }
-
 
     /**
      * 放置物体调用这个方法

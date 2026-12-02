@@ -34,12 +34,15 @@ public class UIRenderer {
     private int maxVertices = 4096;
     private float[] vertexBuffer = new float[maxVertices * FLOATS_PER_VERTEX];
     private int vertexCount = 0;
+    private int whiteTex;   // 1x1 白色纹理
+
 
     // 按纹理分组：纹理ID → 顶点列表
     private final Map<Integer, List<Float>> batches = new HashMap<>();
 
     public void init(int width, int height) {
         resize(width, height);
+        whiteTex = createWhiteTexture();
 
         // VAO/VBO
         vao = glGenVertexArrays();
@@ -147,22 +150,6 @@ public class UIRenderer {
                          float u0, float v0, float u1, float v1, Vector4f color) {
         if (tex == null) return;
         drawQuadByTexId(tex.getTextureId(), x, y, w, h, u0, v0, u1, v1, color);
-    }
-
-    /**
-     * 加一个矩形（屏幕坐标）
-     */
-    public void drawQuad(Texture tex, float x, float y, float w, float h,
-                         float u0, float v0, float u1, float v1, Vector4f color) {
-        if (tex == null) return;
-        List<Float> verts = batches.computeIfAbsent(tex.getTextureId(), k -> new ArrayList<>());
-        // UI 左上 → 纹理左上(v1)；UI 左下 → 纹理左下(v0)
-        addVertex(verts, x,     y,     u0, v1, color);   // 左上
-        addVertex(verts, x + w, y,     u1, v1, color);   // 右上
-        addVertex(verts, x,     y + h, u0, v0, color);   // 左下
-        addVertex(verts, x + w, y,     u1, v1, color);   // 右上
-        addVertex(verts, x + w, y + h, u1, v0, color);   // 右下
-        addVertex(verts, x,     y + h, u0, v0, color);   // 左下
     }
 
     private void addVertex(List<Float> list, float x, float y, float u, float v, Vector4f c) {

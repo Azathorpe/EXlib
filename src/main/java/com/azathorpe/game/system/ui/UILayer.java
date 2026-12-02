@@ -10,13 +10,19 @@ public class UILayer {
     /**
      * 优先级(默认0 会按照这个排序)
      */
-    int priority = 0;
+    public final int priority;
     private final String name;
     private final List<UIElement> children = new ArrayList<>();
     private boolean visible = true;
 
     public UILayer(String name) {
         this.name = name;
+        priority = 0;
+    }
+
+    public UILayer(String name, int priority) {
+        this.name = name;
+        this.priority = priority;
     }
 
     public void add(UIElement e) {
@@ -42,16 +48,5 @@ public class UILayer {
     public void render(UIRenderer r) {
         if (!visible) return;
         for (UIElement e : children) e.render(r);
-    }
-
-    /**
-     * 渲染这一层的UI
-     */
-    protected void render() {
-
-    }
-
-    public int getPriority() {
-        return priority;
     }
 }

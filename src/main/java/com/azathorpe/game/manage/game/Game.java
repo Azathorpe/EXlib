@@ -43,12 +43,12 @@ public abstract class Game extends GameObject implements IGame {
         sceneManager.setScene(new Scene.defaultScene(this));
 
         // FIXME: 这里需要抽象为对window的设置
-        if (window.enableDepthTest) {
-            // Enable depth test
-            glEnable(GL_DEPTH_TEST);
-            // Accept fragment if it closer to the camera than the former one
-            glDepthFunc(GL_LESS);
-        }
+//        if (window.enableDepthTest) {
+//             Enable depth test
+//            glEnable(GL_DEPTH_TEST);
+//             Accept fragment if it closer to the camera than the former one
+//            glDepthFunc(GL_LESS);
+//        }
 
         // 设置视点
         try (MemoryStack stack = stackPush()) {
@@ -78,19 +78,20 @@ public abstract class Game extends GameObject implements IGame {
     @Override
     public void loop() {
         while (!glfwWindowShouldClose(getWindow().getHandle())) {
-            glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT); // clear the framebuffer
+            glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
-            getCurrentScene().render();
-            uiSystem.render(getCurrentScene());
-
-            uiSystem.update(window, getCurrentScene());
+            // 1. 先更新输入和逻辑
             input.update(this);
-            getCurrentScene().update(getWindow());
+            uiSystem.update(window, getCurrentScene());   // 读鼠标、更新 hover、分发 click
+            getCurrentScene().update(getWindow());         // 世界逻辑
+
+            // 2. 再渲染：世界 pass（深度测试开）→ UI pass（内部关深度）
+            getCurrentScene().render();                    // 用深度
+            uiSystem.render(getCurrentScene());            // begin 关深度 → 画 → end 恢复
 
             getSceneManager().nxtFrame(this);
 
-            glfwSwapBuffers(getWindow().getHandle()); // swap the color buffers
-
+            glfwSwapBuffers(getWindow().getHandle());
             glfwPollEvents();
         }
 
