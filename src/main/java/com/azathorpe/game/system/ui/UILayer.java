@@ -53,6 +53,14 @@ public class UILayer {
         return false;
     }
 
+    public UIElement findHit(float x, float y) {
+        for (int i = children.size() - 1; i >= 0; i--) {
+            UIElement e = children.get(i);
+            if (e.hitTest(x, y)) return e;
+        }
+        return null;
+    }
+
     public boolean handleInput(UIInputEvent event, UIMouseType mouseType, float x, float y) {
         if (!visible) return false;
         for (int i = children.size() - 1; i >= 0; i--) {

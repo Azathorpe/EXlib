@@ -1,17 +1,20 @@
 package com.azathorpe.game.system.ui;
 
 import com.azathorpe.game.manage.game.Scene;
+import com.azathorpe.game.manage.game.SceneManager;
 import com.azathorpe.game.manage.game.Window;
 import org.lwjgl.glfw.GLFW;
 import org.lwjgl.glfw.GLFWMouseButtonCallback;
+import org.lwjgl.system.MemoryStack;
 
+import java.nio.DoubleBuffer;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.TreeSet;
+import java.util.function.Supplier;
 
-import static org.lwjgl.glfw.GLFW.glfwSetFramebufferSizeCallback;
-import static org.lwjgl.glfw.GLFW.glfwSetMouseButtonCallback;
+import static org.lwjgl.glfw.GLFW.*;
 
 /**
  * UI系统
@@ -25,54 +28,76 @@ public class UISystem {
     private final UIRenderer renderer = new UIRenderer();
     private final UIInput input = new UIInput();
     private boolean initialized = false;
+    /**
+     * 用于判断CLICK
+     */
+    private UIElement pressedElement;
 
     public UISystem() {
     }
 
 
-    public void init(Window window) {
+    public void init(Window window, SceneManager sceneManager) {
         int w = window.WINDOW_WIDTH, h = window.WINDOW_HEIGHT;
         renderer.init(w, h);
         initialized = true;
 
-        // 注册系统级的UI回调
-        // TODO : find way to shorten
-        glfwSetMouseButtonCallback(window.getHandle(), new GLFWMouseButtonCallback() {
-            @Override
-            public void invoke(long window, int button, int action, int mods) {
-                if (button == GLFW.GLFW_MOUSE_BUTTON_1) {
-                    if (action == GLFW.GLFW_PRESS) {
-                        handleInput(UIInputEvent.MOUSE_DOWN, UIMouseType.MOUSE_1);
-                        handleInput(UIInputEvent.CLICK, UIMouseType.MOUSE_1);
-                    } else
-                        handleInput(UIInputEvent.MOUSE_UP, UIMouseType.MOUSE_1);
-                } else if (button == GLFW.GLFW_MOUSE_BUTTON_2) {
-                    if (action == GLFW.GLFW_PRESS) {
-                        handleInput(UIInputEvent.MOUSE_DOWN, UIMouseType.MOUSE_2);
-                        handleInput(UIInputEvent.CLICK, UIMouseType.MOUSE_2);
-                    } else
-                        handleInput(UIInputEvent.MOUSE_UP, UIMouseType.MOUSE_2);
-                } else if (button == GLFW.GLFW_MOUSE_BUTTON_3) {
-                    if (action == GLFW.GLFW_PRESS) {
-                        handleInput(UIInputEvent.MOUSE_DOWN, UIMouseType.MOUSE_3);
-                        handleInput(UIInputEvent.CLICK, UIMouseType.MOUSE_3);
-                    } else
-                        handleInput(UIInputEvent.MOUSE_UP, UIMouseType.MOUSE_3);
-                } else if (button == GLFW.GLFW_MOUSE_BUTTON_4) {
-                    if (action == GLFW.GLFW_PRESS) {
-                        handleInput(UIInputEvent.MOUSE_DOWN, UIMouseType.MOUSE_4);
-                        handleInput(UIInputEvent.CLICK, UIMouseType.MOUSE_4);
-                    } else
-                        handleInput(UIInputEvent.MOUSE_UP, UIMouseType.MOUSE_4);
-                } else if (button == GLFW.GLFW_MOUSE_BUTTON_5) {
-                    if (action == GLFW.GLFW_PRESS) {
-                        handleInput(UIInputEvent.MOUSE_DOWN, UIMouseType.MOUSE_5);
-                        handleInput(UIInputEvent.CLICK, UIMouseType.MOUSE_5);
-                    } else
-                        handleInput(UIInputEvent.MOUSE_UP, UIMouseType.MOUSE_5);
+        glfwSetMouseButtonCallback(window.getHandle(), (win, button, action, mods) -> {
+            UIMouseType type = UIMouseType.fromGlfw(button);
+            if (type == null) return;   // 超出 1~5 键，忽略
+
+            // 1. 回调时鼠标坐标可能是上次 update 的旧值，重读一次
+            try (MemoryStack stack = MemoryStack.stackPush()) {
+                DoubleBuffer mx = stack.mallocDouble(1);
+                DoubleBuffer my = stack.mallocDouble(1);
+                glfwGetCursorPos(win, mx, my);
+                input.mouseX = (float) mx.get(0);
+                input.mouseY = (float) my.get(0);
+            }
+
+            // 2. 按下：记录命中的元素，发 MOUSE_DOWN
+            if (action == GLFW_PRESS) {
+                pressedElement = findHit(input.mouseX, input.mouseY, () -> sceneManager);
+                if (pressedElement != null) {
+                    pressedElement.handleInput(UIInputEvent.MOUSE_DOWN, type, input.mouseX, input.mouseY);
                 }
             }
+            // 3. 松开：发 MOUSE_UP，若松开和按下在同一元素则发 CLICK
+            else if (action == GLFW_RELEASE) {
+                UIElement released = findHit(input.mouseX, input.mouseY, () -> sceneManager);
+                if (pressedElement != null) {
+                    pressedElement.handleInput(UIInputEvent.MOUSE_UP, type, input.mouseX, input.mouseY);
+                }
+                if (pressedElement != null && pressedElement == released) {
+                    pressedElement.handleInput(UIInputEvent.CLICK, type, input.mouseX, input.mouseY);
+                }
+                pressedElement = null;
+            }
         });
+    }
+
+    /**
+     * 从最上层往下找命中的元素：Global 优先（在上），再 Scene
+     */
+    private UIElement findHit(float x, float y, Supplier<SceneManager> sceneManagerSupplier) {
+        SceneManager sceneManager = sceneManagerSupplier.get();
+        if(sceneManager == null) {// 但是SceneManager不可能为Null, 他是final
+            throw new IllegalArgumentException("Scene manager cannot be null");
+        }
+        Scene currentScene = sceneManager.getCurrentScene();
+
+        for (int i = globalLayers.size() - 1; i >= 0; i--) {
+            UIElement e = globalLayers.get(i).findHit(x, y);
+            if (e != null) return e;
+        }
+        if (currentScene != null) {
+            List<UILayer> sceneLayers = currentScene.getUiLayers();
+            for (int i = sceneLayers.size() - 1; i >= 0; i--) {
+                UIElement e = sceneLayers.get(i).findHit(x, y);
+                if (e != null) return e;
+            }
+        }
+        return null;
     }
 
     public void resize(int width, int height) {
@@ -89,7 +114,7 @@ public class UISystem {
         try (var stack = org.lwjgl.system.MemoryStack.stackPush()) {
             var mx = stack.mallocDouble(1);
             var my = stack.mallocDouble(1);
-            GLFW.glfwGetCursorPos(window.getHandle(), mx, my);
+            glfwGetCursorPos(window.getHandle(), mx, my);
             input.mouseX = (float) mx.get(0);
             input.mouseY = (float) my.get(0);
         }
