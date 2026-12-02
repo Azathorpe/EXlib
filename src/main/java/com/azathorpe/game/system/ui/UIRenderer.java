@@ -111,6 +111,44 @@ public class UIRenderer {
         glUniform1i(uTextureLoc, 0);
     }
 
+    private int createWhiteTexture() {
+        int tex = glGenTextures();
+        glBindTexture(GL_TEXTURE_2D, tex);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        java.nio.ByteBuffer white = org.lwjgl.BufferUtils.createByteBuffer(4);
+        white.put((byte) 255).put((byte) 255).put((byte) 255).put((byte) 255).flip();
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, white);
+        glBindTexture(GL_TEXTURE_2D, 0);
+        return tex;
+    }
+
+    /**
+     * 纯色矩形：用白色纹理 + tint
+     */
+    public void drawColorQuad(float x, float y, float w, float h, Vector4f color) {
+        drawQuadByTexId(whiteTex, x, y, w, h, 0, 0, 1, 1, color);
+    }
+
+    // 把 drawQuad 内部拆出按 texId 加顶点
+    private void drawQuadByTexId(int texId, float x, float y, float w, float h,
+                                 float u0, float v0, float u1, float v1, Vector4f color) {
+        List<Float> verts = batches.computeIfAbsent(texId, k -> new ArrayList<>());
+        addVertex(verts, x, y, u0, v1, color);
+        addVertex(verts, x + w, y, u1, v1, color);
+        addVertex(verts, x, y + h, u0, v0, color);
+        addVertex(verts, x + w, y, u1, v1, color);
+        addVertex(verts, x + w, y + h, u1, v0, color);
+        addVertex(verts, x, y + h, u0, v0, color);
+    }
+
+    // 原 drawQuad 改成委托
+    public void drawQuad(Texture tex, float x, float y, float w, float h,
+                         float u0, float v0, float u1, float v1, Vector4f color) {
+        if (tex == null) return;
+        drawQuadByTexId(tex.getTextureId(), x, y, w, h, u0, v0, u1, v1, color);
+    }
+
     /**
      * 加一个矩形（屏幕坐标）
      */
