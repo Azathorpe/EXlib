@@ -101,7 +101,7 @@ public class Main extends Game {
 
             uper.addComponent(new UpdateComponent() {
                 @Override
-                public void input(Window window) {
+                public void input(Game game) {
                     Camera camera = ((Game) uper.getRoot()).getCurrentScene().getCamera();
 
                     yaw[0] += speed * dt;

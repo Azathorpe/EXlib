@@ -43,15 +43,15 @@ public class GameScene extends Scene {
         player1.setParent(game);
         player1.addComponent(new UpdateComponent() {
             @Override
-            public void input(Window window) {
+            public void input(Game game) {
                 if (freeze)
                     return;
                 GameObject parent = getOwner();
                 Transform transform = parent.getComponent(Transform.class);
-                if (GLFW.glfwGetKey(window.getHandle(), GLFW_KEY_W) == GLFW_PRESS)
+                if (GLFW.glfwGetKey(game.getWindowHandle(), GLFW_KEY_W) == GLFW_PRESS)
                     if (transform.position.y <= 0.8)
                         transform.position.add(0, 0.1f * playerSpeed, 0);
-                if (GLFW.glfwGetKey(window.getHandle(), GLFW_KEY_S) == GLFW_PRESS)
+                if (GLFW.glfwGetKey(game.getWindowHandle(), GLFW_KEY_S) == GLFW_PRESS)
                     if (transform.position.y >= -0.8)
                         transform.position.add(0, -0.1f * playerSpeed, 0);
             }
@@ -62,15 +62,15 @@ public class GameScene extends Scene {
         player2.setParent(game);
         player2.addComponent(new UpdateComponent() {
             @Override
-            public void input(Window window) {
+            public void input(Game game) {
                 if (freeze)
                     return;
                 GameObject parent = getOwner();
                 Transform transform = parent.getComponent(Transform.class);
-                if (GLFW.glfwGetKey(window.getHandle(), GLFW_KEY_UP) == GLFW_PRESS)
+                if (GLFW.glfwGetKey(game.getWindowHandle(), GLFW_KEY_UP) == GLFW_PRESS)
                     if (transform.position.y <= 0.8)
                         transform.position.add(0, 0.1f * playerSpeed, 0);
-                if (GLFW.glfwGetKey(window.getHandle(), GLFW_KEY_DOWN) == GLFW_PRESS)
+                if (GLFW.glfwGetKey(game.getWindowHandle(), GLFW_KEY_DOWN) == GLFW_PRESS)
                     if (transform.position.y >= -0.8)
                         transform.position.add(0, -0.1f * playerSpeed, 0);
             }

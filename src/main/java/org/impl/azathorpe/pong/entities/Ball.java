@@ -14,6 +14,7 @@ import com.azathorpe.game.opengl.VertexAttribPointer;
 import com.azathorpe.game.opengl.shader.FragmentShader;
 import com.azathorpe.game.opengl.shader.Program;
 import com.azathorpe.game.opengl.shader.VertexShader;
+import org.impl.azathorpe.pong.scene.FinishScene;
 import org.impl.azathorpe.pong.scene.GameScene;
 import org.joml.Vector3f;
 
@@ -123,9 +124,9 @@ public class Ball extends GameObject {
 
         this.addComponent(new UpdateComponent() {
             @Override
-            public void input(Window window) {
+            public void input(Game game) {
                 // 如果暂停渲染时...
-                if(freeze)
+                if (freeze)
                     return;
                 GameObject owner = getOwner();
 
@@ -146,8 +147,10 @@ public class Ball extends GameObject {
                 // 左右边界得分/重置（或反弹）
                 if (pos.x > 1.0f || pos.x < -1.0f) {
                     /* 重置球到中心 */
-                    Game instance = GameInstance.getInstance();
-                    instance.getSceneManager().switchScene(new GameScene(instance));
+                    if (pos.x > 1.0f)
+                        game.getSceneManager().switchScene(new FinishScene(game, "Left Side"));
+                    else
+                        game.getSceneManager().switchScene(new FinishScene(game, "Right Side"));
                     // 且恢复默认速度
                     curBallSpeed = ballSpeed;
                 }
@@ -162,9 +165,9 @@ public class Ball extends GameObject {
 
                 BoxCollider2D self = this;
                 float bx = self.getCenterX(), by = self.getCenterY();
-                float bw = self.halfWidth,   bh = self.halfHeight;
+                float bw = self.halfWidth, bh = self.halfHeight;
                 float ox = other.getCenterX(), oy = other.getCenterY();
-                float ow = other.halfWidth,   oh = other.halfHeight;
+                float ow = other.halfWidth, oh = other.halfHeight;
 
                 float overlapX = (bw + ow) - Math.abs(bx - ox);
                 float overlapY = (bh + oh) - Math.abs(by - oy);
@@ -173,14 +176,14 @@ public class Ball extends GameObject {
                 if (overlapX < overlapY) {
                     // 水平碰撞
                     if (bx < ox) direction.x = -Math.abs(direction.x);
-                    else         direction.x =  Math.abs(direction.x);
+                    else direction.x = Math.abs(direction.x);
                 } else {
                     // 垂直碰撞
                     if (by < oy) direction.y = -Math.abs(direction.y);
-                    else         direction.y =  Math.abs(direction.y);
+                    else direction.y = Math.abs(direction.y);
                 }
 
-                if (other.getOwner() instanceof Paddle)  curBallSpeed += 0.001f;
+                if (other.getOwner() instanceof Paddle) curBallSpeed += 0.001f;
                 if (other.getOwner() instanceof Obstacle) curBallSpeed += 0.004f;
             }
         });
