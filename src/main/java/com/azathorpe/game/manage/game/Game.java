@@ -69,6 +69,14 @@ public abstract class Game extends GameObject implements IGame {
         uiSystem.init(window, sceneManager, input);
         debugUI = new DebugUI();
         debugUI.init(getWindowHandle());
+        // 注册一个按键回调 让用户可以开关Debug模式 就用F9
+        input.registerKeyCallBack(GLFW_KEY_F9, (game, key, action, mods) -> {
+            if (action == GLFW_RELEASE) {
+                game.debug = !game.debug;
+                System.out.println(game.debug ? "debug on" : "debug off");
+            }
+        });
+
         // 用户级初始化, 用于执行用户自己的逻辑什么的
         init();
 
@@ -92,20 +100,22 @@ public abstract class Game extends GameObject implements IGame {
             getCurrentScene().render();                    // 用深度
             uiSystem.render(getCurrentScene());            // begin 关深度 → 画 → end 恢复
 
-            // 每帧 frames++
-            frames++;
-            // 固定 tick 更新 ticks++（如果你有固定步长逻辑）
-            if (System.nanoTime() - lastFpsTime >= 1_000_000_000L) {
-                fps = frames;
-                tps = ticks;
-                frames = 0;
-                ticks = 0;
-                lastFpsTime = System.nanoTime();
-            }
+            if (debug) {
+                // 每帧 frames++
+                frames++;
+                // 固定 tick 更新 ticks++（如果你有固定步长逻辑）
+                if (System.nanoTime() - lastFpsTime >= 1_000_000_000L) {
+                    fps = frames;
+                    tps = ticks;
+                    frames = 0;
+                    ticks = 0;
+                    lastFpsTime = System.nanoTime();
+                }
 
-            debugUI.beginFrame();
-            debugUI.render(fps, tps, drawCalls, getCurrentScene().getGameObject().length);
-            debugUI.endFrame();
+                debugUI.beginFrame();
+                debugUI.render(fps, tps, drawCalls, getCurrentScene().getGameObject().length);
+                debugUI.endFrame();
+            }
 
             getSceneManager().nxtFrame(this);
 
