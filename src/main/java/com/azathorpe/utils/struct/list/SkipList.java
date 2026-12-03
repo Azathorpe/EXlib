@@ -17,6 +17,10 @@ public class SkipList<T extends Comparable<? super T>> {
     private float chance = 0.5f;
     private final Comparator<? super T> cmp;
 
+    public SkipList(){
+        this(null);
+    }
+
     public SkipList(Comparator<? super T> cmp) {
         head = new Node<>(null, MAX_LV);
         this.cmp = cmp;
