@@ -92,7 +92,7 @@ public abstract class Game extends GameObject implements IGame {
             // 1. 先更新输入和逻辑
             input.update(this);
             uiSystem.update(window, getCurrentScene());   // 读鼠标、更新 hover、分发 click
-            getCurrentScene().update(getWindow());         // 世界逻辑
+            getCurrentScene().update(this);         // 世界逻辑
 
             // 2. 再渲染：世界 pass（深度测试开）→ UI pass（内部关深度）
             getCurrentScene().render();                    // 用深度

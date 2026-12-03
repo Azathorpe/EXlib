@@ -26,7 +26,10 @@ public class FinishScene extends Scene {
         });
         UIButton exitGame = new UIButton(0, 200, 100, 100);
         end.add(exitGame);
-        exitGame.setOnClick(game::quit);
+        exitGame.setOnClick(() -> {
+            glfwSetWindowShouldClose(game.getWindowHandle(), true);
+            System.out.println("EXIT");
+        });
 
         addSceneUI(end);
     }
