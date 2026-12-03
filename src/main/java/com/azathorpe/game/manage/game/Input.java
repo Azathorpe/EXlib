@@ -4,7 +4,6 @@ import com.azathorpe.game.gameobj.GameObject;
 import com.azathorpe.game.gameobj.components.BoxCollider2D;
 import com.azathorpe.game.manage.MousePicker;
 import org.joml.Vector3f;
-import org.lwjgl.system.ffm.mapping.Mapping;
 
 import java.util.ArrayList;
 import java.util.HashMap;
