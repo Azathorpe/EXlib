@@ -139,14 +139,14 @@ public class Scene {
 
         // 清除所有回调
         sceneCallBack.forEach((k, v) -> {
-            v.forEach((listener) -> game.getInput().unregister(k, listener));
+            v.forEach((listener) -> game.getInput().unregisterKeyCallBack(k, listener));
         });
 
         sceneCallBack.clear();
     }
 
     public void sceneCallBackRegister(Game game, int key, Input.KeyHandler lis) {
-        game.getInput().register(key, lis);
+        game.getInput().registerKeyCallBack(key, lis);
         sceneCallBack.computeIfAbsent(key, k -> new ArrayList<>()).add(lis);
     }
 

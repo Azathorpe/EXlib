@@ -54,10 +54,10 @@ public abstract class Game extends GameObject implements IGame {
             glViewport(0, 0, width, height);
         });
 
-        // 初始化uiSystem
-        uiSystem.init(window, sceneManager);
         // 初始化input
         input.init(window, () -> this);
+        // 初始化uiSystem
+        uiSystem.init(window, sceneManager, input);
         // 用户级初始化, 用于执行用户自己的逻辑什么的
         init();
 

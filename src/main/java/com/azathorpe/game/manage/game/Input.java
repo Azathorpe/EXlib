@@ -23,6 +23,9 @@ public class Input {
     // 采集鼠标动作 FIXME: 这里后面大概率不能留
     MousePicker mousePicker = new MousePicker();
 
+    /**
+     * 鼠标回调 全局通过这个注册
+     */
     private final Map<String, MouseHandler> mouseHandlers = new HashMap<>();
 
     public void init(Window window, Supplier<Game> game) {
@@ -73,16 +76,24 @@ public class Input {
     /**
      * 注册某个键的回调(全局)
      */
-    public void register(int key, KeyHandler handler) {
+    public void registerKeyCallBack(int key, KeyHandler handler) {
         keyHandlers.computeIfAbsent(key, k -> new ArrayList<>()).add(handler);
     }
 
     /**
      * 注销某个键的回调
      */
-    public void unregister(int key, KeyHandler handler) {
+    public void unregisterKeyCallBack(int key, KeyHandler handler) {
         List<KeyHandler> list = keyHandlers.get(key);
         if (list != null) list.remove(handler);
+    }
+
+    public void registerMouseCallBack(String name, MouseHandler handler) {
+        mouseHandlers.put(name, handler);
+    }
+
+    public boolean unregisterMouseCallBack(String name) {
+        return mouseHandlers.remove(name) != null;
     }
 
     /**
