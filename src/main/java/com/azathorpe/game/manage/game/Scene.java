@@ -48,19 +48,23 @@ public class Scene {
     private final Map<Integer, List<Input.KeyHandler>> sceneCallBack = new HashMap<>();
 
     // Debug 模式
-    boolean debugEnabled = true;
+    boolean debugEnabled;
     DebugRenderer debugRenderer = new DebugRenderer();
 
     public Scene(Game game) {
         this.identifier = UUID.randomUUID().toString();
         putGameObject(game);
         putGameSceneUI(game);
+
+        debugEnabled = game.debug;
     }
 
     public Scene(Game game, String identifier) {
         this.identifier = identifier;
         putGameObject(game);
         putGameSceneUI(game);
+
+        debugEnabled = game.debug;
     }
 
     public void render() {

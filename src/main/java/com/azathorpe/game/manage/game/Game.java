@@ -34,6 +34,7 @@ public abstract class Game extends GameObject implements IGame {
     final Input input = new Input();
     final UISystem uiSystem = new UISystem();
 
+    boolean debug = false;
     DebugUI debugUI;
     float fps = 0, tps = 0;
     int drawCalls = 0;
@@ -73,7 +74,10 @@ public abstract class Game extends GameObject implements IGame {
         input.registerKeyCallBack(GLFW_KEY_F9, (game, key, action, mods) -> {
             if (action == GLFW_RELEASE) {
                 game.debug = !game.debug;
-                System.out.println(game.debug ? "debug on" : "debug off");
+//                System.out.println(game.debug ? "debug on" : "debug off");
+
+                // 传递到Scene内
+                getCurrentScene().debugEnabled = game.debug;
             }
         });
 
