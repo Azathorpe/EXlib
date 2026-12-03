@@ -87,6 +87,13 @@ public class SkipList<T extends Comparable<? super T>> {
         return true;
     }
 
+    public int size() {
+        int n = 0;
+        Node<T> cur = head.next[0];
+        while (cur != null) { n++; cur = cur.next[0]; }
+        return n;
+    }
+
     @SuppressWarnings("unchecked")
     private Node<T>[] newArray(int len) {
         return (Node<T>[]) new Node[len];
