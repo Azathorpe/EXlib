@@ -43,6 +43,7 @@ public class UISystem {
         initialized = true;
 
         glfwSetMouseButtonCallback(window.getHandle(), (win, button, action, mods) -> {
+            System.out.println("Clicked on " + button);
             UIMouseType type = UIMouseType.fromGlfw(button);
             if (type == null) return;   // 超出 1~5 键，忽略
 

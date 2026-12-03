@@ -4,6 +4,7 @@ import com.azathorpe.game.gameobj.GameObject;
 import com.azathorpe.game.gameobj.components.BoxCollider2D;
 import com.azathorpe.game.manage.MousePicker;
 import org.joml.Vector3f;
+import org.lwjgl.system.ffm.mapping.Mapping;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -15,13 +16,15 @@ import static org.lwjgl.glfw.GLFW.*;
 
 /**
  * Input
- * 采集鼠标动作, 通过Input注册按键回调
+ * 管理全局的Input, 包括UI, 所以此处需要分发给UI部分
  */
 public class Input {
     private final Map<Integer, List<KeyHandler>> keyHandlers = new HashMap<>();
     private Supplier<Game> getGame;
-    // 采集鼠标动作
+    // 采集鼠标动作 FIXME: 这里后面大概率不能留
     MousePicker mousePicker = new MousePicker();
+
+    private final Map<String, MouseHandler> mouseHandlers = new HashMap<>();
 
     public void init(Window window, Supplier<Game> game) {
         getGame = game;
@@ -31,7 +34,10 @@ public class Input {
                 for (KeyHandler h : handlers) h.handle(getGame.get(), key, action, mods);
         });
 
+        // TODO: Input整合所有输入
         glfwSetMouseButtonCallback(window.getHandle(), (win, button, action, mods) -> {
+            mouseHandlers.forEach((k, v) -> v.handle(getGame.get(), button, action, mods));
+            // FIXME: 更改MousePicker的逻辑
             boolean pressed = (action == GLFW_PRESS);
             mousePicker.onMouseButton(game.get(), button, pressed);
         });
@@ -90,5 +96,10 @@ public class Input {
     @FunctionalInterface
     public interface KeyHandler {
         void handle(Game game, int key, int action, int mods);
+    }
+
+    @FunctionalInterface
+    public interface MouseHandler {
+        void handle(Game game, int button, int action, int mods);
     }
 }
