@@ -3,6 +3,7 @@ package com.azathorpe.game.manage.game;
 import com.azathorpe.game.gameobj.GameObject;
 import com.azathorpe.game.system.GameInstance;
 import com.azathorpe.game.system.ui.UISystem;
+import com.azathorpe.game.system.ui.debug.DebugUI;
 import org.lwjgl.opengl.GL;
 import org.lwjgl.system.MemoryStack;
 
@@ -33,6 +34,14 @@ public abstract class Game extends GameObject implements IGame {
     final Input input = new Input();
     final UISystem uiSystem = new UISystem();
 
+    DebugUI debugUI;
+    float fps = 0, tps = 0;
+    int drawCalls = 0;
+    // 调试面板
+    long lastTime = System.nanoTime();
+    int frames = 0, ticks = 0;
+    long lastFpsTime = lastTime;
+
     @Override
     public final void initGame() {
         // 系统级初始化
@@ -58,6 +67,8 @@ public abstract class Game extends GameObject implements IGame {
         input.init(window, () -> this);
         // 初始化uiSystem
         uiSystem.init(window, sceneManager, input);
+        debugUI = new DebugUI();
+        debugUI.init(getWindowHandle());
         // 用户级初始化, 用于执行用户自己的逻辑什么的
         init();
 
@@ -80,6 +91,21 @@ public abstract class Game extends GameObject implements IGame {
             // 2. 再渲染：世界 pass（深度测试开）→ UI pass（内部关深度）
             getCurrentScene().render();                    // 用深度
             uiSystem.render(getCurrentScene());            // begin 关深度 → 画 → end 恢复
+
+            // 每帧 frames++
+            frames++;
+            // 固定 tick 更新 ticks++（如果你有固定步长逻辑）
+            if (System.nanoTime() - lastFpsTime >= 1_000_000_000L) {
+                fps = frames;
+                tps = ticks;
+                frames = 0;
+                ticks = 0;
+                lastFpsTime = System.nanoTime();
+            }
+
+            debugUI.beginFrame();
+            debugUI.render(fps, tps, drawCalls, getCurrentScene().getGameObject().length);
+            debugUI.endFrame();
 
             getSceneManager().nxtFrame(this);
 

@@ -20,10 +20,6 @@ public class MenuScene extends Scene {
     }
 
     @Override
-    public void putGameObject(Game game) {
-    }
-
-    @Override
     public void putGameSceneUI(Game game) {
         UILayer menu = new UILayer("menu");
 

@@ -88,6 +88,23 @@
             <classifier>natives-linux</classifier>
             <scope>runtime</scope>
         </dependency>
+
+<!--        调试工具-->
+        <dependency>
+            <groupId>io.github.spair</groupId>
+            <artifactId>imgui-java-binding</artifactId>
+            <version>1.86.11</version>
+        </dependency>
+        <dependency>
+            <groupId>io.github.spair</groupId>
+            <artifactId>imgui-java-lwjgl3</artifactId>
+            <version>1.86.11</version>
+        </dependency>
+        <dependency>
+            <groupId>io.github.spair</groupId>
+            <artifactId>imgui-java-natives-linux</artifactId>
+            <version>1.86.11</version>
+        </dependency>
     </dependencies>
 
 </project>
