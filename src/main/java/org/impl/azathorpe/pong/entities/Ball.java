@@ -7,15 +7,12 @@ import com.azathorpe.game.gameobj.components.base.Transform;
 import com.azathorpe.game.gameobj.components.BoxCollider2D;
 import com.azathorpe.game.gameobj.components.UpdateComponent;
 import com.azathorpe.game.manage.game.Game;
-import com.azathorpe.game.manage.game.Window;
-import com.azathorpe.game.system.GameInstance;
 import com.azathorpe.game.opengl.VBO;
 import com.azathorpe.game.opengl.VertexAttribPointer;
 import com.azathorpe.game.opengl.shader.FragmentShader;
 import com.azathorpe.game.opengl.shader.Program;
 import com.azathorpe.game.opengl.shader.VertexShader;
 import org.impl.azathorpe.pong.scene.FinishScene;
-import org.impl.azathorpe.pong.scene.GameScene;
 import org.joml.Vector3f;
 
 import java.awt.*;

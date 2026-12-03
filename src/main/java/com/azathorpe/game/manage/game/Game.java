@@ -1,7 +1,6 @@
 package com.azathorpe.game.manage.game;
 
 import com.azathorpe.game.gameobj.GameObject;
-import com.azathorpe.game.system.GameInstance;
 import com.azathorpe.game.system.ui.UISystem;
 import com.azathorpe.game.system.ui.debug.DebugUI;
 import org.lwjgl.opengl.GL;
@@ -11,10 +10,6 @@ import java.nio.IntBuffer;
 
 import static org.lwjgl.glfw.GLFW.*;
 import static org.lwjgl.opengl.GL11.*;
-import static org.lwjgl.opengl.GL11C.GL_DEPTH_TEST;
-import static org.lwjgl.opengl.GL11C.GL_LESS;
-import static org.lwjgl.opengl.GL11C.glDepthFunc;
-import static org.lwjgl.opengl.GL11C.glEnable;
 import static org.lwjgl.system.MemoryStack.stackPush;
 
 /**
@@ -48,7 +43,6 @@ public abstract class Game extends GameObject implements IGame {
         // 系统级初始化
         window.run();
         // 保存静态Game
-        GameInstance.setInstance(this);
         GL.createCapabilities();
         sceneManager.setScene(new Scene.defaultScene(this));
 

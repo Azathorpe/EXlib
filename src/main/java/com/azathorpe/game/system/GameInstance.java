@@ -6,6 +6,7 @@ import com.azathorpe.game.manage.game.Game;
  * 用于获取Game实例
  * (主要是还没想好Game实例用什么传)
  */
+@Deprecated
 public final class GameInstance {
     private static Game instance;
 
