@@ -34,7 +34,15 @@ public class FarbeN {
         this.a = (float) farbe.a / 255;
     }
 
-    public Farbe extend(){
+    public Farbe extend() {
         return new Farbe(this);
+    }
+
+    public FarbeN set(float r, float g, float b, float a) {
+        this.r = r;
+        this.g = g;
+        this.b = b;
+        this.a = a;
+        return this;
     }
 }

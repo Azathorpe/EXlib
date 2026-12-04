@@ -40,8 +40,16 @@ public class Farbe {
         this.a = (int) (farbeN.a * 255);
     }
 
-    public FarbeN normalize(){
+    public FarbeN normalize() {
         return new FarbeN(this);
+    }
+
+    public Farbe set(int r, int g, int b, int a) {
+        this.r = r;
+        this.g = g;
+        this.b = b;
+        this.a = a;
+        return this;
     }
 
     @Override
