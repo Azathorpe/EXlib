@@ -49,16 +49,6 @@ public class Main extends Game {
     @Override
     protected void init() {
         getSceneManager().setScene(new TestScene(this));
-        UILayer layer1 = new UILayer("layer-1", 20);
-        layer1.add(new UIButton(100, 75, 100, 100){{
-            setOnClick(() -> System.out.println("clicked"));
-        }});
-        UILayer layer2 = new UILayer("layer-2", -10);
-        layer2.add(new UIButton(100, 125, 100, 100, new Texture("/home/azathorpe/Projects/LWJGL/LWJGL_First/src/main/resources/img/brick.png")));
-
-
-        getUISystem().addGlobalLayer(layer1);
-        getUISystem().addGlobalLayer(layer2);
     }
 
     class TestScene extends Scene {
@@ -84,7 +74,7 @@ public class Main extends Game {
         @Override
         public void putGameObject(Game game) {
             GameObject gameObject = ObjectLoader.loadGameObject(
-                    "/home/azathorpe/Projects/LWJGL/LWJGL_First/src/main/resources/img/monkey.obj",
+                    "/home/azathorpe/Projects/LWJGL/LWJGL_First/src/main/resources/img/kraken.obj",
                     "/home/azathorpe/Projects/LWJGL/LWJGL_First/src/main/resources/img/brick.png");
             gameObject.setParent(game);
             addGameObject(gameObject);
@@ -93,9 +83,9 @@ public class Main extends Game {
             uper.setParent(game);
 
             final float[] yaw = {0f};
-            float radius = 5f;
+            float radius = 20f;
             Vector3f target = new Vector3f(0, 0, 0);
-            float speed = 5.0f; // 弧度/秒
+            float speed = 0.1f; // 弧度/秒
             // 每帧
             float dt = 0.016f; // 或真实帧间隔
 

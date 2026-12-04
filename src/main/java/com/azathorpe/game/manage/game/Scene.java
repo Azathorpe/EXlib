@@ -77,8 +77,24 @@ public class Scene {
             if (!(transform.isPresent() && material.isPresent() && mesh.isPresent()))
                 continue;
 
+            int programId = gameObject.getComponent(Material.class).getProgram().getProgramId();
+
             Matrix4f mvp = camera.getMVP(transform.get().getModel());
-            int mvpLocation = glGetUniformLocation(gameObject.getComponent(Material.class).getProgram().getProgramId(), "MVP");
+            int mvpLocation = glGetUniformLocation(programId, "MVP");
+
+            int modelLoc = glGetUniformLocation(programId, "MODEL");
+            int lightDirLoc = glGetUniformLocation(programId, "uLightDir");
+            int ambientLoc = glGetUniformLocation(programId, "uAmbient");
+
+            // 上传 MODEL（model 矩阵，不含投影/视图）
+            try (MemoryStack stack = MemoryStack.stackPush()) {
+                FloatBuffer buf = stack.mallocFloat(16);
+                Matrix4f model = transform.get().getModel();
+                model.get(buf);
+                glUniformMatrix4fv(modelLoc, false, buf);
+            }
+            glUniform3f(lightDirLoc, -0.5f, -1.0f, -0.3f);   // 光线方向
+            glUniform1f(ambientLoc, 0.8f);                     // 环境光
 
             // 使用Program & Texture
             material.get().useMaterial();
