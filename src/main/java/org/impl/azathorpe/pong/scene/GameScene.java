@@ -5,7 +5,6 @@ import com.azathorpe.game.gameobj.components.base.Transform;
 import com.azathorpe.game.gameobj.components.UpdateComponent;
 import com.azathorpe.game.manage.game.Game;
 import com.azathorpe.game.manage.game.Scene;
-import com.azathorpe.game.manage.game.Window;
 import com.azathorpe.utils.struct.color.Pal;
 import org.impl.azathorpe.pong.entities.Ball;
 import org.impl.azathorpe.pong.entities.Obstacle;
@@ -105,7 +104,7 @@ public class GameScene extends Scene {
         if (freeze) {
             // 恢复时 把这些都删掉
             for (GameObject obj : remover.getChildren())
-                game.getCurrentScene().removeGameObject(obj);
+                game.getCurrentScene().disposeGameObject(obj);
             ball.freeze = false;
             this.freeze = false;
         } else {
