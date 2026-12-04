@@ -19,13 +19,18 @@ public class Material extends Component {
     Program program;
     Texture texture;
 
-    Farbe defaultFarbe = Pal.AQUA;
+    Farbe defaultFarbe = Pal.WHITE;
 
     public Material() {
     }
 
     public Material(Program program) {
         this.program = program;
+    }
+
+    public Material(Program program, Farbe defaultFarbe) {
+        this.program = program;
+        this.defaultFarbe = defaultFarbe;
     }
 
     public Material(Program program, Texture texture) {

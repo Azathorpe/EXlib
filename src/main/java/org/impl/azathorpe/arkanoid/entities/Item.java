@@ -52,7 +52,7 @@ public class Item extends GameObject {
         addComponent(new Material(new Program(
                 new VertexShader(Path.of("/home/azathorpe/Projects/LWJGL/LWJGL_First/src/main/resources/VertexShader/MainVertexShader.GLSL")),
                 new FragmentShader(Path.of("/home/azathorpe/Projects/LWJGL/LWJGL_First/src/main/resources/FragmentShader/MainFragmentShader.GLSL"))
-        )));
+        ), type.color));
         addComponent(new Transform());
 
         // 下落 + 越界销毁

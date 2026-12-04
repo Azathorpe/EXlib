@@ -12,7 +12,8 @@ import com.azathorpe.game.opengl.VertexAttribPointer;
 import com.azathorpe.game.opengl.shader.FragmentShader;
 import com.azathorpe.game.opengl.shader.Program;
 import com.azathorpe.game.opengl.shader.VertexShader;
-import org.impl.azathorpe.pong.scene.FinishScene;
+import com.azathorpe.utils.struct.color.Farbe;
+import com.azathorpe.utils.struct.color.Pal;
 import org.joml.Vector3f;
 
 import java.awt.*;
@@ -28,8 +29,10 @@ import static org.lwjgl.opengl.GL15C.GL_STATIC_DRAW;
 public class Ball extends GameObject {
     Random rand = new Random();
     Vector3f direction = new Vector3f(0.3f, rand.nextFloat(1) + 0.5f, 0);
-    float ballSpeed = 0.01f;
-    float curBallSpeed = 0.03f;
+    float ballSpeed = 0.03f;
+
+    private static final float maxSpeed = 0.1f;
+    private static final float minSpeed = 0.01f;
 
     public boolean freeze = false;
 
@@ -88,18 +91,18 @@ public class Ball extends GameObject {
     }
 
     public Ball() {
-        this(0, 0, 0, Color.BLUE);
+        this(0, 0, 0, Pal.BLUE);
     }
 
-    public Ball(float radius, int stacks, int slices, Color color) {
+    public Ball(float radius, int stacks, int slices, Farbe color) {
         float[] vertex = generatePositions(radius, stacks, slices);
         // gen colors
         float[] colorVertex = new float[vertex.length];
 
         for (int i = 0; i < colorVertex.length; i += 3) {
-            colorVertex[i] = (float) color.getRed() / 255;
-            colorVertex[i + 1] = (float) color.getGreen() / 255;
-            colorVertex[i + 2] = (float) color.getBlue() / 255;
+            colorVertex[i] = (float) color.r / 255;
+            colorVertex[i + 1] = (float) color.g / 255;
+            colorVertex[i + 2] = (float) color.b / 255;
         }
 
         this.addComponent(new Mesh(
@@ -115,7 +118,7 @@ public class Ball extends GameObject {
                 new Program(
                         new VertexShader(Path.of("/home/azathorpe/Projects/LWJGL/LWJGL_First/src/main/java/org/impl/azathorpe/pong/resources/vertex_noTexture.GLSL")),
                         new FragmentShader(Path.of("/home/azathorpe/Projects/LWJGL/LWJGL_First/src/main/java/org/impl/azathorpe/pong/resources/frag_noTexture.GLSL"))
-                )));
+                ), color));
 
         this.addComponent(new Transform());
 
@@ -127,7 +130,7 @@ public class Ball extends GameObject {
                     return;
                 GameObject owner = getOwner();
 
-                Vector3f delta = new Vector3f(direction).mul(curBallSpeed);
+                Vector3f delta = new Vector3f(direction).mul(ballSpeed);
                 owner.getComponent(Transform.class).position.add(delta);
 
                 Vector3f pos = owner.getComponent(Transform.class).position;
@@ -173,7 +176,7 @@ public class Ball extends GameObject {
                     else direction.y = Math.abs(direction.y);
                 }
 
-                if (other.getOwner() instanceof Paddle) curBallSpeed += 0.001f;
+                if (other.getOwner() instanceof Paddle) ballSpeed += 0.001f;
             }
         });
 

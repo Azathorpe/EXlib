@@ -47,7 +47,7 @@ public class Block extends GameObject {
         addComponent(new Material(new Program(
                 new VertexShader(Path.of("/home/azathorpe/Projects/LWJGL/LWJGL_First/src/main/resources/VertexShader/MainVertexShader.GLSL")),
                 new FragmentShader(Path.of("/home/azathorpe/Projects/LWJGL/LWJGL_First/src/main/resources/FragmentShader/MainFragmentShader.GLSL"))
-        )));
+        ),color));
         addComponent(new Transform());
 
         addComponent(new BoxCollider2D() {
@@ -64,7 +64,7 @@ public class Block extends GameObject {
                     // Block.onEnterCollider2D 里，球撞砖块时
                     if (other.getOwner() instanceof Ball && !destroyed) {
                         destroyed = true;
-                        if (Math.random() < 0.9) {
+                        if (Math.random() < 0.3) {
                             ItemType[] types = ItemType.values();
                             ItemType t = types[(int)(Math.random() * types.length)];
                             Item item = new Item(t);

@@ -42,7 +42,7 @@ public class GameScene extends Scene {
         });
 
         // 2. 球
-        ball = new Ball(0.02f, 16, 16, Color.WHITE);
+        ball = new Ball(0.02f, 16, 16, Pal.WHITE);
         ball.setParent(game);
         ball.getComponent(Transform.class).position.set(0, -0.5f, 0);
         addGameObject(ball);
