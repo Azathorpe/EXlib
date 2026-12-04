@@ -149,6 +149,17 @@ public class UIRenderer {
         addVertex(verts, x, y + h, u0, v0, color);
     }
 
+    public void drawQuadById(int texId, float x, float y, float w, float h,
+                             float u0, float v0, float u1, float v1, FarbeN color) {
+        List<Float> verts = batches.computeIfAbsent(texId, k -> new ArrayList<>());
+        addVertex(verts, x,     y,     u0, v1, color);
+        addVertex(verts, x + w, y,     u1, v1, color);
+        addVertex(verts, x,     y + h, u0, v0, color);
+        addVertex(verts, x + w, y,     u1, v1, color);
+        addVertex(verts, x + w, y + h, u1, v0, color);
+        addVertex(verts, x,     y + h, u0, v0, color);
+    }
+
     // 原 drawQuad 改成委托
     public void drawQuad(Texture tex, float x, float y, float w, float h,
                          float u0, float v0, float u1, float v1, FarbeN color) {
