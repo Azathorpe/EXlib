@@ -152,7 +152,7 @@ public class UIRenderer {
         drawQuadByTexId(tex.getTextureId(), x, y, w, h, u0, v0, u1, v1, color);
     }
 
-    private void addVertex(List<Float> list, float x, float y, float u, float v, Vector4f c) {
+    private void addVertex(@NotNull List<Float> list, float x, float y, float u, float v, @NotNull Vector4f c) {
         list.add(x);
         list.add(y);
         list.add(u);
