@@ -15,6 +15,7 @@ import com.azathorpe.game.opengl.shader.Texture;
 import com.azathorpe.game.opengl.shader.VertexShader;
 import com.azathorpe.game.system.PhysicsSystem;
 import com.azathorpe.game.system.ui.UILayer;
+import com.azathorpe.game.system.ui.uis.UIImage;
 import org.joml.Matrix4f;
 import org.lwjgl.system.MemoryStack;
 
@@ -236,57 +237,67 @@ public class Scene {
             super(game, identifier);
         }
 
+//        @Override
+//        public void putGameObject(Game game) {
+//
+//            float[] vertex = {
+//                    -1.0f, -1.0f, 0.0f,
+//                    1.0f, -1.0f, 0.0f,
+//                    -1.0f, 1.0f, 0.0f,
+//
+//                    1.0f, 1.0f, 0.0f,
+//                    1.0f, -1.0f, 0.0f,
+//                    -1.0f, 1.0f, 0.0f
+//            };
+//
+//            float[] uv = {
+//                    // 三角形 1：左下、右下、左上
+//                    0.0f, 0.0f,
+//                    1.0f, 0.0f,
+//                    0.0f, 1.0f,
+//                    // 三角形 2：右上、右下、左上
+//                    1.0f, 1.0f,
+//                    1.0f, 0.0f,
+//                    0.0f, 1.0f
+//            };
+//
+//            tips = new GameObject();
+//            tips.setParent(game);
+//
+//            tips.addComponent(new Mesh(
+//                    vertex.length / 3,
+//                    new VBO(GL_ARRAY_BUFFER, vertex, GL_STATIC_DRAW,
+//                            new VertexAttribPointer(0, 3, GL_FLOAT, false, 0, 0)),
+//                    new VBO(GL_ARRAY_BUFFER, uv, GL_STATIC_DRAW,
+//                            new VertexAttribPointer(1, 2, GL_FLOAT, false, 0, 0))
+//            ));
+//
+//            tips.addComponent(new Material(
+//                    new Program(
+//                            new VertexShader(Path.of("/home/azathorpe/Projects/LWJGL/LWJGL_First/src/main/java/org/impl/azathorpe/pong/resources/vertex_v2.GLSL")),
+//                            new FragmentShader(Path.of("/home/azathorpe/Projects/LWJGL/LWJGL_First/src/main/java/org/impl/azathorpe/pong/resources/frag.GLSL"))
+//                    ),
+//                    new Texture("/home/azathorpe/Projects/LWJGL/LWJGL_First/src/main/resources/img/defaultScene.png")
+//            ));
+//
+//            tips.addComponent(new Transform());
+//
+//            tips.addComponent(new BoxCollider2D() {{
+//                halfWidth = 0.5f;
+//                halfHeight = 0.5f;
+//            }});
+//
+//            addGameObject(tips);
+//        }
+
         @Override
-        public void putGameObject(Game game) {
+        public void putGameSceneUI(Game game) {
+            UILayer layer = new UILayer("layer");
 
-            float[] vertex = {
-                    -1.0f, -1.0f, 0.0f,
-                    1.0f, -1.0f, 0.0f,
-                    -1.0f, 1.0f, 0.0f,
+            UIImage image = new UIImage(0, 0, game.getWindow().WINDOW_WIDTH, game.getWindow().WINDOW_HEIGHT, new Texture("/home/azathorpe/Projects/LWJGL/LWJGL_First/src/main/resources/img/defaultScene.png"));
+            layer.add(image);
 
-                    1.0f, 1.0f, 0.0f,
-                    1.0f, -1.0f, 0.0f,
-                    -1.0f, 1.0f, 0.0f
-            };
-
-            float[] uv = {
-                    // 三角形 1：左下、右下、左上
-                    0.0f, 0.0f,
-                    1.0f, 0.0f,
-                    0.0f, 1.0f,
-                    // 三角形 2：右上、右下、左上
-                    1.0f, 1.0f,
-                    1.0f, 0.0f,
-                    0.0f, 1.0f
-            };
-
-            tips = new GameObject();
-            tips.setParent(game);
-
-            tips.addComponent(new Mesh(
-                    vertex.length / 3,
-                    new VBO(GL_ARRAY_BUFFER, vertex, GL_STATIC_DRAW,
-                            new VertexAttribPointer(0, 3, GL_FLOAT, false, 0, 0)),
-                    new VBO(GL_ARRAY_BUFFER, uv, GL_STATIC_DRAW,
-                            new VertexAttribPointer(1, 2, GL_FLOAT, false, 0, 0))
-            ));
-
-            tips.addComponent(new Material(
-                    new Program(
-                            new VertexShader(Path.of("/home/azathorpe/Projects/LWJGL/LWJGL_First/src/main/java/org/impl/azathorpe/pong/resources/vertex_v2.GLSL")),
-                            new FragmentShader(Path.of("/home/azathorpe/Projects/LWJGL/LWJGL_First/src/main/java/org/impl/azathorpe/pong/resources/frag.GLSL"))
-                    ),
-                    new Texture("/home/azathorpe/Projects/LWJGL/LWJGL_First/src/main/resources/img/defaultScene.png")
-            ));
-
-            tips.addComponent(new Transform());
-
-            tips.addComponent(new BoxCollider2D() {{
-                halfWidth = 0.5f;
-                halfHeight = 0.5f;
-            }});
-
-            addGameObject(tips);
+            addSceneUI(layer);
         }
     }
 }
