@@ -16,6 +16,7 @@ import static org.lwjgl.glfw.GLFW.*;
 /**
  * Input
  * 管理全局的Input, 包括UI, 所以此处需要分发给UI部分
+ * 不适合每帧都检测(as so far)
  */
 public class Input {
     private final Map<Integer, List<KeyHandler>> keyHandlers = new HashMap<>();
