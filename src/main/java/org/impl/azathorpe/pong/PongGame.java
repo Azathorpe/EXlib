@@ -11,7 +11,7 @@ import org.impl.azathorpe.pong.scene.MenuScene;
 public class PongGame extends Game {
     @Override
     public void init() {
-        getSceneManager().setScene(new FinishScene(this, "Azazel"));
+        getSceneManager().setScene(new MenuScene(this));
     }
 
     public static void main(String[] args) {

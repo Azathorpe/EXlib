@@ -94,7 +94,7 @@ public class GameScene extends Scene {
                 Freeze(myGame);
         });
 
-        IntStream.rangeClosed(0, 10).forEach(i -> {
+        IntStream.rangeClosed(0, 3).forEach(i -> {
             Obstacle obstacle = new Obstacle();
             this.addGameObject(obstacle);
         });

@@ -49,6 +49,8 @@ public class DebugRenderer {
     /** 画一个 AABB 线框 */
     public void drawBox(float cx, float cy, float hw, float hh,
                         Matrix4f mvp, float r, float g, float b, float a) {
+        hw += 0.001f;
+        hh += 0.001f;
         float[] verts = {
                 cx - hw, cy - hh, 0,
                 cx + hw, cy - hh, 0,
