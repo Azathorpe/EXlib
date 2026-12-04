@@ -232,6 +232,10 @@ public class Scene {
             super(game);
         }
 
+        public defaultScene(Game game, String identifier) {
+            super(game, identifier);
+        }
+
         @Override
         public void putGameObject(Game game) {
 

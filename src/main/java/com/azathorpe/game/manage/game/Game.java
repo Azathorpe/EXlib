@@ -46,7 +46,7 @@ public abstract class Game extends GameObject implements IGame {
         window.run();
         // 保存静态Game
         GL.createCapabilities();
-        sceneManager.setScene(new Scene.defaultScene(this));
+        sceneManager.setScene(new Scene.defaultScene(this, "default-scene-0"));
 
         // 设置视点
         try (MemoryStack stack = stackPush()) {
