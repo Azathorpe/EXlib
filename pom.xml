@@ -95,6 +95,13 @@
             <artifactId>lwjgl-freetype</artifactId>
             <version>3.4.3</version>
         </dependency>
+        <dependency>
+            <groupId>org.lwjgl</groupId>
+            <artifactId>lwjgl-freetype</artifactId>
+            <version>3.4.3</version>
+            <classifier>natives-linux</classifier>
+            <scope>runtime</scope>
+        </dependency>
         <!--调试工具-->
         <dependency>
             <groupId>io.github.spair</groupId>
