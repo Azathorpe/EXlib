@@ -94,7 +94,10 @@ public class SkipList<T extends Comparable<? super T>> {
     public int size() {
         int n = 0;
         Node<T> cur = head.next[0];
-        while (cur != null) { n++; cur = cur.next[0]; }
+        while (cur != null) {
+            n++;
+            cur = cur.next[0];
+        }
         return n;
     }
 
@@ -129,6 +132,32 @@ public class SkipList<T extends Comparable<? super T>> {
         while (rand.nextFloat() < chance)
             lv++;
         return Math.min(lv, MAX_LV);
+    }
+
+    @Override
+    public @NotNull Iterator<T> iterator() {
+        return new SkipListIterator();
+    }
+
+    private class SkipListIterator implements Iterator<T> {
+        private Node<T> next;              // 下一个要返回的节点
+
+        SkipListIterator() {
+            this.next = head.next[0];      // 从第 0 层第一个真实节点开始
+        }
+
+        @Override
+        public boolean hasNext() {
+            return next != null;
+        }
+
+        @Override
+        public T next() {
+            if (next == null) throw new NoSuchElementException();
+            T val = next.value;
+            next = next.next[0];           // 沿第 0 层前进
+            return val;
+        }
     }
 
     static class Node<T> {
