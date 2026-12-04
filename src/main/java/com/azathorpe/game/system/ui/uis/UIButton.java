@@ -2,19 +2,20 @@ package com.azathorpe.game.system.ui.uis;
 
 import com.azathorpe.game.opengl.shader.Texture;
 import com.azathorpe.game.system.ui.*;
+import com.azathorpe.utils.struct.color.FarbeN;
 import org.joml.Vector4f;
 
 public class UIButton extends UIElement {
     private Texture normal, hover, pressed;
     private Texture current;
-    private final Vector4f tint = new Vector4f(1, 1, 1, 1);
+    private final FarbeN tint = new FarbeN(1, 1, 1, 1);
     private Runnable onClick;
     private boolean isHovered, isPressed;
 
     // 无纹理：用纯色画（调试/占位用）
-    private Vector4f normalColor = new Vector4f(0.2f, 0.6f, 1.0f, 1.0f);
-    private Vector4f hoverColor = new Vector4f(0.3f, 0.7f, 1.0f, 1.0f);
-    private Vector4f pressedColor = new Vector4f(0.1f, 0.4f, 0.8f, 1.0f);
+    private FarbeN normalColor = new FarbeN(0.2f, 0.6f, 1.0f, 1.0f);
+    private FarbeN hoverColor = new FarbeN(0.3f, 0.7f, 1.0f, 1.0f);
+    private FarbeN pressedColor = new FarbeN(0.1f, 0.4f, 0.8f, 1.0f);
 
     public UIButton(float x, float y, float w, float h, Texture normal) {
         super(x, y, w, h);

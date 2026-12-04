@@ -1,6 +1,10 @@
 package com.azathorpe.game.system.ui;
 
+import com.azathorpe.game.manage.Prefab;
 import com.azathorpe.game.opengl.shader.Texture;
+import com.azathorpe.utils.struct.color.Farbe;
+import com.azathorpe.utils.struct.color.FarbeN;
+import org.jetbrains.annotations.NotNull;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
 
@@ -129,13 +133,13 @@ public class UIRenderer {
     /**
      * 纯色矩形：用白色纹理 + tint
      */
-    public void drawColorQuad(float x, float y, float w, float h, Vector4f color) {
+    public void drawColorQuad(float x, float y, float w, float h, FarbeN color) {
         drawQuadByTexId(whiteTex, x, y, w, h, 0, 0, 1, 1, color);
     }
 
     // 把 drawQuad 内部拆出按 texId 加顶点
     private void drawQuadByTexId(int texId, float x, float y, float w, float h,
-                                 float u0, float v0, float u1, float v1, Vector4f color) {
+                                 float u0, float v0, float u1, float v1, FarbeN color) {
         List<Float> verts = batches.computeIfAbsent(texId, k -> new ArrayList<>());
         addVertex(verts, x, y, u0, v1, color);
         addVertex(verts, x + w, y, u1, v1, color);
@@ -147,20 +151,20 @@ public class UIRenderer {
 
     // 原 drawQuad 改成委托
     public void drawQuad(Texture tex, float x, float y, float w, float h,
-                         float u0, float v0, float u1, float v1, Vector4f color) {
+                         float u0, float v0, float u1, float v1, FarbeN color) {
         if (tex == null) return;
         drawQuadByTexId(tex.getTextureId(), x, y, w, h, u0, v0, u1, v1, color);
     }
 
-    private void addVertex(@NotNull List<Float> list, float x, float y, float u, float v, @NotNull Vector4f c) {
+    private void addVertex(@NotNull List<Float> list, float x, float y, float u, float v, @NotNull FarbeN c) {
         list.add(x);
         list.add(y);
         list.add(u);
         list.add(v);
-        list.add(c.x);
-        list.add(c.y);
-        list.add(c.z);
-        list.add(c.w);
+        list.add(c.r);
+        list.add(c.g);
+        list.add(c.b);
+        list.add(c.a);
     }
 
     public void end() {
