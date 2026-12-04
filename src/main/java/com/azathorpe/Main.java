@@ -19,6 +19,7 @@ import com.azathorpe.game.opengl.shader.Texture;
 import com.azathorpe.game.opengl.shader.VertexShader;
 import com.azathorpe.game.system.ui.UILayer;
 import com.azathorpe.game.system.ui.uis.UIButton;
+import com.azathorpe.game.system.ui.uis.UIImage;
 import com.azathorpe.utils.io.ObjectLoader;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
@@ -108,6 +109,16 @@ public class Main extends Game {
             uper.addComponent(new Transform());
 
             addGameObject(uper);
+        }
+
+        @Override
+        public void putGameSceneUI(Game game) {
+            UILayer layer = new UILayer("123");
+
+            UIImage img = new UIImage(100, 100, 100, 100, new Texture("/home/azathorpe/Projects/LWJGL/LWJGL_First/src/main/resources/img/brick.png"));
+            layer.add(img);
+
+            addSceneUI(layer);
         }
     }
 
