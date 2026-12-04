@@ -1,11 +1,13 @@
 package com.azathorpe.game.system.ui;
 
 import com.azathorpe.game.manage.game.*;
+import com.azathorpe.utils.struct.list.SkipList;
 import org.lwjgl.glfw.GLFW;
 import org.lwjgl.system.MemoryStack;
 
 import java.nio.DoubleBuffer;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.function.Supplier;
 
@@ -13,13 +15,15 @@ import static org.lwjgl.glfw.GLFW.*;
 
 /**
  * UI系统
+ * 跳表这里还不能实现后序遍历
+ * 所以如果UI渲染出bug(特别是不能按照优先级渲染, 问跳表去)
  */
 public class UISystem {
     /**
      * 全局UI层
      * (Tips: 另一个局部UI层分发到了Scene上)
      */
-    List<UILayer> globalLayers = new ArrayList<>();
+    SkipList<UILayer> globalLayers = new SkipList<>();
     private final UIRenderer renderer = new UIRenderer();
     private final UIInput uiInput = new UIInput();
     private boolean initialized = false;
@@ -77,15 +81,20 @@ public class UISystem {
      */
     private UIElement findHit(float x, float y, Supplier<SceneManager> sceneManagerSupplier) {
         SceneManager sceneManager = sceneManagerSupplier.get();
-        if(sceneManager == null) {// 但是SceneManager不可能为Null, 他是final
+        if (sceneManager == null) {// 但是SceneManager不可能为Null, 他是final
             throw new IllegalArgumentException("Scene manager cannot be null");
         }
         Scene currentScene = sceneManager.getCurrentScene();
 
-        for (int i = globalLayers.size() - 1; i >= 0; i--) {
-            UIElement e = globalLayers.get(i).findHit(x, y);
+        for (UILayer layer : globalLayers) {
+            UIElement e = layer.findHit(x, y);
             if (e != null) return e;
         }
+
+//        for (int i = globalLayers.size() - 1; i >= 0; i--) {
+//            UIElement e = globalLayers.get(i).findHit(x, y);
+//            if (e != null) return e;
+//        }
         if (currentScene != null) {
             List<UILayer> sceneLayers = currentScene.getUiLayers();
             for (int i = sceneLayers.size() - 1; i >= 0; i--) {
@@ -131,16 +140,16 @@ public class UISystem {
         // 依照Layers绘制
         // 这里需要加上Scene内部的Layer一起考虑
         int sceneIndex = 0;
-        for (int i = 0; i < globalLayers.size(); i++) {
-            // 先把同级的所有Scene级UI渲染出来
+        for (UILayer layer : globalLayers) {// 先把同级的所有Scene级UI渲染出来
             while (curScene.getUiLayers().size() > sceneIndex &&
-                    curScene.getUiLayers().get(sceneIndex).priority <= globalLayers.get(i).priority) {
+                    curScene.getUiLayers().get(sceneIndex).priority <= layer.priority) {
                 curScene.getUiLayers().get(sceneIndex).render(renderer);
                 sceneIndex++;
             }
             // 再渲染一层全局UI
-            globalLayers.get(i).render(renderer);
+            layer.render(renderer);
         }
+
         // 把没渲染完的Scene UI渲染出来
         // Render all Scene UI which not finish yet
         while (curScene.getUiLayers().size() > sceneIndex) {
@@ -153,15 +162,12 @@ public class UISystem {
     public boolean handleInput(UIInputEvent event, UIMouseType mouseType) {
         // TODO: 也要为Scene级分发Input
         if (!initialized) return false;
-        for (int i = globalLayers.size() - 1; i >= 0; i--) {
-            if (globalLayers.get(i).handleInput(event, mouseType, uiInput.mouseX, uiInput.mouseY)) return true;
-        }
+        for (UILayer layer : globalLayers)
+            if (layer.handleInput(event, mouseType, uiInput.mouseX, uiInput.mouseY)) return true;
         return false;
     }
 
     public void addGlobalLayer(UILayer uiLayer) {
         globalLayers.add(uiLayer);
-        // sort
-        globalLayers.sort((o1, o2) -> Integer.compare(o1.priority, o2.priority));
     }
 }

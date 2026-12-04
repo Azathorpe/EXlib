@@ -1,14 +1,13 @@
 package com.azathorpe.utils.struct.list;
 
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
-import java.util.Random;
+import org.jetbrains.annotations.NotNull;
+
+import java.util.*;
 
 /**
  * 跳表
  */
-public class SkipList<T extends Comparable<? super T>> {
+public class SkipList<T extends Comparable<? super T>> implements Iterable<T> {
     private static final Random rand = new Random();
     private static final int MAX_LV = 32;
 
@@ -17,7 +16,7 @@ public class SkipList<T extends Comparable<? super T>> {
     private float chance = 0.5f;
     private final Comparator<? super T> cmp;
 
-    public SkipList(){
+    public SkipList() {
         this(null);
     }
 

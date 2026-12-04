@@ -1,12 +1,14 @@
 package com.azathorpe.game.system.ui;
 
+import org.jetbrains.annotations.NotNull;
+
 import java.util.ArrayList;
 import java.util.List;
 
 /**
  * 分层的UI 依靠优先级/层级来确定渲染顺序
  */
-public class UILayer {
+public class UILayer implements Comparable<UILayer> {
     /**
      * 优先级(默认0 会按照这个排序)
      */
@@ -76,5 +78,14 @@ public class UILayer {
     public void render(UIRenderer r) {
         if (!visible) return;
         for (UIElement e : children) e.render(r);
+    }
+
+    /**
+     * 通过优先级来比较和排序
+     * @param o the object to be compared.
+     */
+    @Override
+    public int compareTo(@NotNull UILayer o) {
+        return Integer.compare(priority, o.priority);
     }
 }
