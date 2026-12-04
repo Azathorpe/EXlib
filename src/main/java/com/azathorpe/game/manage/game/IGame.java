@@ -1,6 +1,7 @@
 package com.azathorpe.game.manage.game;
 
 import com.azathorpe.game.system.ui.UISystem;
+import com.azathorpe.game.system.ui.font.Font;
 
 /**
  * 定义Game
@@ -22,6 +23,8 @@ public interface IGame {
     Window getWindow();
 
     UISystem getUISystem();
+
+    Font getFont();
 
     long getWindowHandle();
 }

@@ -20,6 +20,7 @@ import com.azathorpe.game.opengl.shader.VertexShader;
 import com.azathorpe.game.system.ui.UILayer;
 import com.azathorpe.game.system.ui.uis.UIButton;
 import com.azathorpe.game.system.ui.uis.UIImage;
+import com.azathorpe.game.system.ui.uis.UIText;
 import com.azathorpe.utils.io.ObjectLoader;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
@@ -117,6 +118,8 @@ public class Main extends Game {
 
             UIImage img = new UIImage(100, 100, 100, 100, new Texture("/home/azathorpe/Projects/LWJGL/LWJGL_First/src/main/resources/img/brick.png"));
             layer.add(img);
+            UIText text = new UIText(100, 100, "Test", game.getFont());
+            layer.add(text);
 
             addSceneUI(layer);
         }

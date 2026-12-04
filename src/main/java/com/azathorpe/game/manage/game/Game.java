@@ -3,6 +3,7 @@ package com.azathorpe.game.manage.game;
 import com.azathorpe.game.gameobj.GameObject;
 import com.azathorpe.game.system.ui.UISystem;
 import com.azathorpe.game.system.ui.debug.DebugUI;
+import com.azathorpe.game.system.ui.font.Font;
 import org.lwjgl.opengl.GL;
 import org.lwjgl.system.MemoryStack;
 
@@ -28,6 +29,7 @@ public abstract class Game extends GameObject implements IGame {
     final Window window = new Window();
     final Input input = new Input();
     final UISystem uiSystem = new UISystem();
+    Font font;
 
     boolean debug = false;
     DebugUI debugUI;
@@ -64,6 +66,9 @@ public abstract class Game extends GameObject implements IGame {
         uiSystem.init(window, sceneManager, input);
         debugUI = new DebugUI();
         debugUI.init(getWindowHandle());
+        // 注册字体
+        font = new Font("/home/azathorpe/Projects/LWJGL/LWJGL_First/src/main/resources/font/advent.ttf", 32);
+
         // 注册一个按键回调 让用户可以开关Debug模式 就用F9
         input.registerKeyCallBack(GLFW_KEY_F9, (game, key, action, mods) -> {
             if (action == GLFW_RELEASE) {
@@ -153,6 +158,11 @@ public abstract class Game extends GameObject implements IGame {
     @Override
     public UISystem getUISystem() {
         return uiSystem;
+    }
+
+    @Override
+    public Font getFont() {
+        return font;
     }
 
     @Override
