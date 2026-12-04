@@ -7,12 +7,7 @@ import com.azathorpe.game.gameobj.components.base.Material;
 import com.azathorpe.game.gameobj.components.base.Mesh;
 import com.azathorpe.game.gameobj.components.base.Transform;
 import com.azathorpe.game.manage.debugger.DebugRenderer;
-import com.azathorpe.game.opengl.VBO;
-import com.azathorpe.game.opengl.VertexAttribPointer;
-import com.azathorpe.game.opengl.shader.FragmentShader;
-import com.azathorpe.game.opengl.shader.Program;
 import com.azathorpe.game.opengl.shader.Texture;
-import com.azathorpe.game.opengl.shader.VertexShader;
 import com.azathorpe.game.system.PhysicsSystem;
 import com.azathorpe.game.system.ui.UILayer;
 import com.azathorpe.game.system.ui.uis.UIImage;
@@ -20,7 +15,6 @@ import org.joml.Matrix4f;
 import org.lwjgl.system.MemoryStack;
 
 import java.nio.FloatBuffer;
-import java.nio.file.Path;
 import java.util.*;
 
 import static org.lwjgl.opengl.GL11.GL_TRIANGLES;
@@ -37,6 +31,8 @@ public class Scene {
 
     // 物体
     List<GameObject> gameObjects = new ArrayList<>();
+    // 等待销毁的物体 会在这帧渲染结束之后销毁
+    List<GameObject> disposeObjects = new ArrayList<>();
     // 物理系统
     private final PhysicsSystem physics = new PhysicsSystem();
 
@@ -175,9 +171,16 @@ public class Scene {
         gameObjects.addAll(List.of(gameObject));
     }
 
-    public void removeGameObject(GameObject... gameObject) {
-        for (GameObject go : gameObject)
-            gameObjects.remove(go);
+    /**
+     * 注册等待销毁的物体
+     */
+    public void disposeGameObject(GameObject... gameObject) {
+        disposeObjects.addAll(Arrays.asList(gameObject));
+    }
+
+    protected void removeDisposedGameObject() {
+        gameObjects.removeAll(disposeObjects);
+        disposeObjects.clear();
     }
 
     public GameObject[] getGameObject() {

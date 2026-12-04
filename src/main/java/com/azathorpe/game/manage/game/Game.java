@@ -120,6 +120,8 @@ public abstract class Game extends GameObject implements IGame {
                 debugUI.endFrame();
             }
 
+            // 销毁标记的物体
+            getCurrentScene().removeDisposedGameObject();
             getSceneManager().nxtFrame(this);
 
             glfwSwapBuffers(getWindow().getHandle());
