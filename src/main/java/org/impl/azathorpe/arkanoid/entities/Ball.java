@@ -29,7 +29,7 @@ import static org.lwjgl.opengl.GL15C.GL_STATIC_DRAW;
 public class Ball extends GameObject {
     Random rand = new Random();
     Vector3f direction = new Vector3f(0.3f, rand.nextFloat(1) + 0.5f, 0);
-    float ballSpeed = 0.03f;
+    private float ballSpeed = 0.03f;
 
     private static final float maxSpeed = 0.1f;
     private static final float minSpeed = 0.01f;
@@ -185,7 +185,15 @@ public class Ball extends GameObject {
 
     }
 
-    public void setBallSpeed(float speed){
+    public void setBallSpeed(float speed) {
         this.ballSpeed = Math.clamp(speed, minSpeed, maxSpeed);
+    }
+
+    public void addBallSpeed(float speed) {
+        this.ballSpeed = Math.clamp(ballSpeed + speed, minSpeed, maxSpeed);
+    }
+
+    public void mulBallSpeed(float speed) {
+        this.ballSpeed = Math.clamp(ballSpeed * speed, minSpeed, maxSpeed);
     }
 }

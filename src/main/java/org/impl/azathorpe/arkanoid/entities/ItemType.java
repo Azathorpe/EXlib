@@ -10,6 +10,7 @@ import java.util.Arrays;
 
 public enum ItemType {
     EXPAND_PADDLE(Pal.GREEN) {   // 加长球拍
+
         @Override
         public void apply(Game game) {
             // 找到场景里的 Paddle，把 scale.x 放大
@@ -29,7 +30,13 @@ public enum ItemType {
         public void apply(Game game) {
             // 简化：只加球速，真正多球要复制 Ball 实体
             Arrays.stream(game.getCurrentScene().getGameObject()).forEach(go -> {
-                if (go instanceof Ball b) b.setBallSpeed(b.ballSpeed * 1.2f);
+                if (go instanceof Ball b) {
+                    Ball ball;
+                    ball = new Ball(0.02f, 16, 16, Pal.WHITE);
+                    ball.setParent(game);
+                    game.getCurrentScene().addGameObject(ball);
+                    b.mulBallSpeed(1.2f);
+                }
             });
         }
     },
@@ -38,7 +45,7 @@ public enum ItemType {
         @Override
         public void apply(Game game) {
             Arrays.stream(game.getCurrentScene().getGameObject()).forEach(go -> {
-                if (go instanceof Ball b) b.setBallSpeed(b.ballSpeed * 0.8f);
+                if (go instanceof Ball b) b.mulBallSpeed(0.8f);
             });
         }
     },

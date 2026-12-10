@@ -26,15 +26,19 @@ public class Block extends GameObject {
 
     private boolean destroyed = false;
 
-    public Block(Farbe color) {
+    int blockType = -1;
+
+    public Block(Farbe color, int blockType) {
         float[] vertex = {
-                -HALF_W, -HALF_H, 0,   HALF_W, -HALF_H, 0,   -HALF_W, HALF_H, 0,
-                HALF_W, -HALF_H, 0,   HALF_W,  HALF_H, 0,   -HALF_W, HALF_H, 0
+                -HALF_W, -HALF_H, 0, HALF_W, -HALF_H, 0, -HALF_W, HALF_H, 0,
+                HALF_W, -HALF_H, 0, HALF_W, HALF_H, 0, -HALF_W, HALF_H, 0
         };
         FarbeN c = color.normalize();
         float[] colors = new float[vertex.length];
         for (int i = 0; i < colors.length; i += 3) {
-            colors[i] = c.r; colors[i+1] = c.g; colors[i+2] = c.b;
+            colors[i] = c.r;
+            colors[i + 1] = c.g;
+            colors[i + 2] = c.b;
         }
 
         addComponent(new Mesh(
@@ -47,7 +51,7 @@ public class Block extends GameObject {
         addComponent(new Material(new Program(
                 new VertexShader(Path.of("/home/azathorpe/Projects/LWJGL/LWJGL_First/src/main/resources/VertexShader/MainVertexShader.GLSL")),
                 new FragmentShader(Path.of("/home/azathorpe/Projects/LWJGL/LWJGL_First/src/main/resources/FragmentShader/MainFragmentShader.GLSL"))
-        ),color));
+        ), color));
         addComponent(new Transform());
 
         addComponent(new BoxCollider2D() {
@@ -56,9 +60,12 @@ public class Block extends GameObject {
                 halfHeight = HALF_H;
                 isTrigger = true;   // 不阻挡，只回调
             }
+
             @Override
             public void onEnterCollider2D(BoxCollider2D other) {
                 if (other.getOwner() instanceof Ball && !destroyed) {
+                    if (blockType == 2)
+                        return;
                     Game root = (Game) getOwner().getRoot();
 
                     // Block.onEnterCollider2D 里，球撞砖块时
@@ -66,7 +73,7 @@ public class Block extends GameObject {
                         destroyed = true;
                         if (Math.random() < 0.3) {
                             ItemType[] types = ItemType.values();
-                            ItemType t = types[(int)(Math.random() * types.length)];
+                            ItemType t = types[(int) (Math.random() * types.length)];
                             Item item = new Item(t);
                             item.setParent(root);
                             item.getComponent(Transform.class).position.set(
