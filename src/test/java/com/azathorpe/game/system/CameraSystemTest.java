@@ -119,6 +119,36 @@ public class CameraSystemTest {
     }
 
     @Test
+    public void framebufferAndSubViewportAspectHandling() {
+        Scene scene = new Scene(game, "camera-framebuffer");
+        Transform transform = new Transform();
+        Camera camera = new Camera().setOrthographicSize(2f);
+        addCamera(scene, transform, camera);
+
+        CameraSystem cs = scene.getCameraSystem();
+        // 模拟 HiDPI：逻辑窗口 800x600，帧缓冲像素 1600x1200
+        cs.setViewportSize(800, 600);
+        cs.setFramebufferSize(1600, 1200);
+        cs.update(scene, 0f);
+        assertEquals(1600, cs.getFramebufferWidth());
+        assertEquals(1200, cs.getFramebufferHeight());
+        assertEquals(800, cs.getViewportWidth());
+        assertEquals(600, cs.getViewportHeight());
+
+        // 宽高比仍按帧缓冲实际像素计算，屏幕坐标按逻辑窗口尺寸换算
+        Vector3f topRight = cs.screenToWorld(800, 0, 0f, new Vector3f());
+        assertEquals(8f / 3f, topRight.x, 1e-4f);
+        assertEquals(2f, topRight.y, 1e-4f);
+
+        // 半屏视口的投影宽高比应使用自身像素尺寸：400x600 -> 2/3
+        camera.setViewport(0f, 0f, 0.5f, 1f);
+        cs.update(scene, 0f);
+        Vector3f rightEdge = cs.screenToWorld(400, 300, 0f, new Vector3f());
+        assertEquals(2f * (400f / 600f), rightEdge.x, 1e-4f);
+        assertEquals(0f, rightEdge.y, 1e-4f);
+    }
+
+    @Test
     public void perspectiveLookAtAndCameraFollow() {
         Scene scene = new Scene(game, "camera-follow");
         GameObject targetObj = new GameObject();

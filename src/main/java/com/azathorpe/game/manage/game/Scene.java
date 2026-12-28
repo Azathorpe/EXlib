@@ -88,8 +88,9 @@ public class Scene {
         if (cameras.isEmpty())
             return;
 
-        int fbWidth = cameraSystem.getViewportWidth();
-        int fbHeight = cameraSystem.getViewportHeight();
+        // 渲染视口必须使用真实帧缓冲像素尺寸，HiDPI/缩放屏下不能使用逻辑窗口尺寸
+        int fbWidth = cameraSystem.getFramebufferWidth();
+        int fbHeight = cameraSystem.getFramebufferHeight();
 
         for (Camera camera : cameras) {
             int vpX = Math.round(camera.getViewportX() * fbWidth);

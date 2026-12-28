@@ -67,16 +67,34 @@ public abstract class Game extends GameObject implements IGame {
         audioSystem.init();
         sceneManager.setScene(new Scene.defaultScene(this, "default-scene-0"));
 
-        // 设置视点
+        // 设置视点：区分帧缓冲像素尺寸与逻辑窗口尺寸（HiDPI 下二者不同）
         try (MemoryStack stack = stackPush()) {
             IntBuffer w = stack.mallocInt(1);
             IntBuffer h = stack.mallocInt(1);
+            IntBuffer winW = stack.mallocInt(1);
+            IntBuffer winH = stack.mallocInt(1);
+            glfwGetWindowSize(getWindowHandle(), winW, winH);
+            if (winW.get(0) > 0 && winH.get(0) > 0) {
+                window.WINDOW_WIDTH = winW.get(0);
+                window.WINDOW_HEIGHT = winH.get(0);
+                uiSystem.resize(window.WINDOW_WIDTH, window.WINDOW_HEIGHT);
+            }
             glfwGetFramebufferSize(getWindowHandle(), w, h);   // ← 帧缓冲尺寸，不是窗口尺寸
-            glViewport(0, 0, w.get(0), h.get(0));
+            int fbW = Math.max(1, w.get(0));
+            int fbH = Math.max(1, h.get(0));
+            glViewport(0, 0, fbW, fbH);
+            Scene scene = getCurrentScene();
+            if (scene != null) {
+                scene.getCameraSystem().setViewportSize(window.WINDOW_WIDTH, window.WINDOW_HEIGHT);
+                scene.getCameraSystem().setFramebufferSize(fbW, fbH);
+            }
         }
 
         glfwSetFramebufferSizeCallback(getWindowHandle(), (win, width, height) -> {
             glViewport(0, 0, width, height);
+            Scene scene = getCurrentScene();
+            if (scene != null)
+                scene.getCameraSystem().setFramebufferSize(width, height);
         });
 
         // 窗口尺寸变化时同步逻辑尺寸并更新 UI 投影与摄像机视口

@@ -78,7 +78,8 @@
 - `Farbe` 是 0-255 整数色，上传给 `baseColor` 前必须除以 255 归一化到 0-1。
 - 摄像机使用独立系统：场景中的摄像机必须是挂载了 `Camera` 组件（同时有 `Transform`）的 `GameObject`，通过 `Scene.getCameraSystem()` 查询与转换坐标；不要绕过系统直接保存或修改 view/projection 矩阵。
 - `Camera` 组件只保存配置与优先级，姿态由所属物体的 `Transform`（含父子层级后的世界变换）驱动：2D 正交使用世界位置的 x/y、世界旋转 z 与 `Camera.zoom`；3D 透视默认使用世界位置 + 世界旋转，也可用 `Camera.lookAt(...)` 覆盖朝向。
-- `CameraSystem.update(scene)` 在 `Scene.update` 的逻辑/物理更新之后、渲染之前调用；自动正交（`setOrthographicSize`）与自动透视（`setPerspective`）按当前视口自动计算宽高比，固定正交使用 `setOrthographicBounds`。
+- `CameraSystem.update(scene)` 在 `Scene.update` 的逻辑/物理更新之后、渲染之前调用；自动正交（`setOrthographicSize`）与自动透视（`setPerspective`）按各摄像机实际视口的帧缓冲像素宽高比自动计算，固定正交使用 `setOrthographicBounds`。
+- 必须区分逻辑窗口尺寸（`setViewportSize`，用于鼠标屏幕坐标与归一化视口换算）与帧缓冲像素尺寸（`setFramebufferSize`，用于 `glViewport`/`glScissor` 与投影宽高比）：`Scene.render` 只能使用 `CameraSystem.getFramebufferWidth/Height()` 做像素级视口映射；`Game` 的 framebuffer 回调同步帧缓冲尺寸，window 尺寸回调同步逻辑窗口尺寸，避免 HiDPI/缩放屏画面只占窗口一角。
 - 派生矩阵只通过 `CameraSystem.getViewProjection(dest)` 等复制接口读取；世界鼠标拾取统一使用 `CameraSystem.screenToWorld(...)`，不要从外部直接改投影矩阵。
 - 纯 UI 场景可以不创建摄像机，此时 `Scene.render` 跳过世界渲染；UI 仍由 `UISystem` 独立渲染。
 - 音频系统为全局独立系统，由 `Game` 持有并通过 `game.getAudioSystem()` 调用；支持 WAV、OGG Vorbis、MP3（JLayer），音频资源放在 `music/`、`sounds/` 等目录下；设备不可用时自动降级为无操作，不得让游戏崩溃。

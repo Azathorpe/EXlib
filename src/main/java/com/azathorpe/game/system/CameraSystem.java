@@ -61,17 +61,44 @@ public class CameraSystem {
     private final Vector4f row2 = new Vector4f();
     private final Vector4f row3 = new Vector4f();
 
+    // 逻辑窗口尺寸（用于屏幕坐标转换与宽高比计算）
     private int viewportWidth = 800;
     private int viewportHeight = 600;
+    // 帧缓冲像素尺寸（用于 glViewport/glScissor，HiDPI 下可能大于逻辑窗口尺寸）
+    private int framebufferWidth = 800;
+    private int framebufferHeight = 600;
+    private boolean framebufferExplicit = false;
 
     /**
-     * 设置视口尺寸，并立即刷新所有摄像机投影
+     * 设置逻辑窗口尺寸，并立即刷新所有摄像机投影
+     * <p>
+     * 若尚未显式设置过帧缓冲尺寸（无窗口环境/单元测试），帧缓冲尺寸会同步跟随。
      */
     public void setViewportSize(int width, int height) {
         if (width <= 0 || height <= 0)
             return;
         this.viewportWidth = width;
         this.viewportHeight = height;
+        if (!framebufferExplicit) {
+            this.framebufferWidth = width;
+            this.framebufferHeight = height;
+        }
+        recalculateAll();
+    }
+
+    /**
+     * 设置实际帧缓冲像素尺寸（HiDPI/缩放屏下由 GLFW framebuffer 回调提供）
+     */
+    public void setFramebufferSize(int width, int height) {
+        if (width <= 0 || height <= 0)
+            return;
+        this.framebufferWidth = width;
+        this.framebufferHeight = height;
+        this.framebufferExplicit = true;
+        recalculateAll();
+    }
+
+    private void recalculateAll() {
         for (Camera camera : cameras) {
             if (camera.getOwner() != null && camera.getOwner().getComponentOrNull(Transform.class) != null)
                 recalculate(camera);
@@ -166,7 +193,7 @@ public class CameraSystem {
                         camera.getBottom(), camera.getTop(),
                         camera.getOrthoNear(), camera.getOrthoFar());
             } else {
-                float aspect = aspect();
+                float aspect = aspect(camera);
                 float halfHeight = camera.getOrthographicSize();
                 float halfWidth = halfHeight * aspect;
                 state.projection.identity().ortho(
@@ -185,7 +212,7 @@ public class CameraSystem {
                 state.view.set(tempModel).invert();
             }
             state.projection.identity().perspective(
-                    camera.getFovY(), aspect(),
+                    camera.getFovY(), aspect(camera),
                     camera.getNear(), camera.getFar());
         }
 
@@ -220,7 +247,14 @@ public class CameraSystem {
         planes[i + 3] = d;
     }
 
-    private float aspect() {
+    /**
+     * 计算指定摄像机实际渲染视口的宽高比（基于帧缓冲像素与归一化视口）
+     */
+    private float aspect(Camera camera) {
+        float cameraPixelWidth = framebufferWidth * camera.getViewportWidth();
+        float cameraPixelHeight = framebufferHeight * camera.getViewportHeight();
+        if (cameraPixelWidth > 0f && cameraPixelHeight > 0f)
+            return cameraPixelWidth / cameraPixelHeight;
         return (float) viewportWidth / (float) viewportHeight;
     }
 
@@ -402,5 +436,13 @@ public class CameraSystem {
 
     public int getViewportHeight() {
         return viewportHeight;
+    }
+
+    public int getFramebufferWidth() {
+        return framebufferWidth;
+    }
+
+    public int getFramebufferHeight() {
+        return framebufferHeight;
     }
 }
