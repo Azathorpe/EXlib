@@ -25,8 +25,11 @@ public class Scene {
 
     // 物体
     List<GameObject> gameObjects = new ArrayList<>();
+    private final List<GameObject> gameObjectsView = Collections.unmodifiableList(gameObjects);
     // 等待销毁的物体 会在这帧渲染结束之后销毁
     List<GameObject> disposeObjects = new ArrayList<>();
+    // 每帧复用的碰撞体收集缓冲，避免每帧 new ArrayList
+    private final List<BoxCollider2D> frameColliders = new ArrayList<>();
     // 物理系统
     private final PhysicsSystem physics = new PhysicsSystem();
     // 摄像机系统：管理场景中的 Camera 组件与活动摄像机矩阵
@@ -78,15 +81,15 @@ public class Scene {
 
         renderQueue.begin(frameViewProjection);
         for (GameObject gameObject : gameObjects) {
-            Optional<Transform> transformOpt = gameObject.getComponentSafely(Transform.class);
-            Optional<Material> materialOpt = gameObject.getComponentSafely(Material.class);
-            Optional<Mesh> meshOpt = gameObject.getComponentSafely(Mesh.class);
+            Transform transform = gameObject.getComponentOrNull(Transform.class);
+            Material material = gameObject.getComponentOrNull(Material.class);
+            Mesh mesh = gameObject.getComponentOrNull(Mesh.class);
 
             // 如果有一个没有的话, 那就不渲染这个物体了
-            if (!(transformOpt.isPresent() && materialOpt.isPresent() && meshOpt.isPresent()))
+            if (transform == null || material == null || mesh == null)
                 continue;
 
-            renderQueue.submit(transformOpt.get(), meshOpt.get().getGeometry(), materialOpt.get());
+            renderQueue.submit(transform, mesh.getGeometry(), material);
         }
         renderQueue.flush();
 
@@ -96,30 +99,35 @@ public class Scene {
                 debugRenderer = new DebugRenderer();
             Matrix4f mvp = frameViewProjection;   // model = I
             for (GameObject go : gameObjects) {
-                go.getComponentSafely(BoxCollider2D.class).ifPresent(c -> {
-                    float r = c.isTrigger ? 0 : 1;   // 触发器绿色，实体红色
-                    float g = c.isTrigger ? 1 : 0;
-                    debugRenderer.drawBox(c.getCenterX(), c.getCenterY(),
-                            c.halfWidth, c.halfHeight,
-                            mvp, r, g, 0, 1);
-                });
+                BoxCollider2D c = go.getComponentOrNull(BoxCollider2D.class);
+                if (c == null)
+                    continue;
+                float r = c.isTrigger ? 0 : 1;   // 触发器绿色，实体红色
+                float g = c.isTrigger ? 1 : 0;
+                debugRenderer.drawBox(c.getCenterX(), c.getCenterY(),
+                        c.halfWidth, c.halfHeight,
+                        mvp, r, g, 0, 1);
             }
         }
     }
 
     public void update(Game game) {
         // 向所有GameObject广播操作
-        for (GameObject gameObject : gameObjects)
-            gameObject.getComponentSafely(UpdateComponent.class)
-                    .ifPresent(ic -> ic.input(game));
+        for (GameObject gameObject : gameObjects) {
+            UpdateComponent updateComponent = gameObject.getComponentOrNull(UpdateComponent.class);
+            if (updateComponent != null)
+                updateComponent.input(game);
+        }
 
-        // 1. 收集所有 BoxCollider2D
-        List<BoxCollider2D> colliders = new ArrayList<>();
+        // 1. 收集所有 BoxCollider2D（复用缓冲，避免每帧分配）
+        frameColliders.clear();
         for (GameObject go : gameObjects) {
-            go.getComponentSafely(BoxCollider2D.class).ifPresent(colliders::add);
+            BoxCollider2D collider = go.getComponentOrNull(BoxCollider2D.class);
+            if (collider != null)
+                frameColliders.add(collider);
         }
         // 2. 物理检测
-        physics.update(colliders);
+        physics.update(frameColliders);
 
         // 3. 更新摄像机系统（在逻辑更新之后、渲染之前）
         cameraSystem.update(this);
@@ -222,14 +230,24 @@ public class Scene {
     }
 
     protected void removeDisposedGameObject() {
-        for (GameObject go : disposeObjects)
-            go.getComponentSafely(Mesh.class).ifPresent(Mesh::dispose);
+        for (GameObject go : disposeObjects) {
+            Mesh mesh = go.getComponentOrNull(Mesh.class);
+            if (mesh != null)
+                mesh.dispose();
+        }
         gameObjects.removeAll(disposeObjects);
         disposeObjects.clear();
     }
 
     public GameObject[] getGameObject() {
         return gameObjects.toArray(new GameObject[0]);
+    }
+
+    /**
+     * 返回只读物体列表视图（不产生每帧数组拷贝，遍历时不要修改）
+     */
+    public List<GameObject> getGameObjectList() {
+        return gameObjectsView;
     }
 
     public void addSceneUI(UILayer... uils) {

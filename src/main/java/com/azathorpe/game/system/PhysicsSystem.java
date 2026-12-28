@@ -15,9 +15,10 @@ public class PhysicsSystem {
      * 上一帧处于碰撞的 pair 集合
      */
     private final Set<CollisionPair> previousPairs = new HashSet<>();
+    private final Set<CollisionPair> currentPairs = new HashSet<>();
 
     public void update(List<BoxCollider2D> colliders) {
-        Set<CollisionPair> currentPairs = new HashSet<>();
+        currentPairs.clear();
 
         // 两两检测（O(n²)，Pong 这种物体数完全够）
         for (int i = 0; i < colliders.size(); i++) {

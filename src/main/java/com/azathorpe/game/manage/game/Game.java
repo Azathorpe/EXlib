@@ -178,7 +178,7 @@ public abstract class Game extends GameObject implements IGame {
                 }
 
                 debugUI.beginFrame();
-                debugUI.render(fps, tps, drawCalls, getCurrentScene().getGameObject().length);
+                debugUI.render(fps, tps, drawCalls, getCurrentScene().getGameObjectList().size());
                 debugUI.endFrame();
             }
 

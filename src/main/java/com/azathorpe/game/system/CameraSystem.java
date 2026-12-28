@@ -19,6 +19,9 @@ import java.util.List;
  * 并提供屏幕坐标与世界坐标转换。派生矩阵只在系统内部维护，外部通过复制接口读取。
  */
 public class CameraSystem {
+    private static final Comparator<Camera> PRIORITY_COMPARATOR =
+            Comparator.comparingInt(Camera::getPriority).reversed();
+
     private final List<Camera> cameras = new ArrayList<>();
     private Camera activeCamera;
 
@@ -44,7 +47,7 @@ public class CameraSystem {
         this.viewportWidth = width;
         this.viewportHeight = height;
         if (activeCamera != null && activeCamera.getOwner() != null
-                && activeCamera.getOwner().getComponentSafely(Transform.class).isPresent()) {
+                && activeCamera.getOwner().getComponentOrNull(Transform.class) != null) {
             recalculate(activeCamera);
         }
     }
@@ -54,15 +57,15 @@ public class CameraSystem {
      */
     public void update(Scene scene) {
         cameras.clear();
-        for (GameObject go : scene.getGameObject()) {
-            go.getComponentSafely(Camera.class).ifPresent(camera -> {
-                if (camera.isEnabled() && camera.getOwner() != null
-                        && camera.getOwner().getComponentSafely(Transform.class).isPresent())
-                    cameras.add(camera);
-            });
+        for (GameObject go : scene.getGameObjectList()) {
+            Camera camera = go.getComponentOrNull(Camera.class);
+            if (camera == null || !camera.isEnabled() || camera.getOwner() == null)
+                continue;
+            if (camera.getOwner().getComponentOrNull(Transform.class) != null)
+                cameras.add(camera);
         }
         // 优先级高者胜出；相同优先级保持场景顺序
-        cameras.sort(Comparator.comparingInt(Camera::getPriority).reversed());
+        cameras.sort(PRIORITY_COMPARATOR);
         activeCamera = cameras.isEmpty() ? null : cameras.get(0);
 
         if (activeCamera == null) {

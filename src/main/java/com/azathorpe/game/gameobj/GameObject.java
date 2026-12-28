@@ -38,11 +38,18 @@ public class GameObject {
      * @return 组件实例
      */
     public <T extends Component> Optional<T> getComponentSafely(Class<T> componentClass) {
+        return Optional.ofNullable(getComponentOrNull(componentClass));
+    }
+
+    /**
+     * 获取组件，不存在时返回 null（不分配 Optional，用于高频循环）
+     */
+    public <T extends Component> T getComponentOrNull(Class<T> componentClass) {
         for (Component component : components) {
             if (componentClass.isInstance(component))
-                return Optional.of(componentClass.cast(component));
+                return componentClass.cast(component);
         }
-        return Optional.empty();
+        return null;
     }
 
     /**

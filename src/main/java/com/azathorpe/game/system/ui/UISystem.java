@@ -20,8 +20,12 @@ public class UISystem {
      * (Tips: 另一个局部UI层分发到了Scene上)
      */
     final List<UILayer> globalLayers = new ArrayList<>();
+    private static final Comparator<UILayer> LAYER_COMPARATOR =
+            Comparator.comparingInt(l -> l.priority);
+
     private final UIRenderer renderer = new UIRenderer();
     private final UIInput uiInput = new UIInput();
+    private final List<UILayer> orderedLayerBuffer = new ArrayList<>();
     private boolean initialized = false;
     private Input input;
     /**
@@ -91,11 +95,12 @@ public class UISystem {
      * 按渲染顺序返回所有层：priority 升序；同优先级时场景层在下、全局层在上
      */
     private List<UILayer> orderedLayers(Scene scene) {
-        List<UILayer> layers = new ArrayList<>();
-        if (scene != null) layers.addAll(scene.getUiLayers());
-        layers.addAll(globalLayers);
-        layers.sort(Comparator.comparingInt(l -> l.priority));   // List.sort 是稳定排序
-        return layers;
+        orderedLayerBuffer.clear();
+        if (scene != null)
+            orderedLayerBuffer.addAll(scene.getUiLayers());
+        orderedLayerBuffer.addAll(globalLayers);
+        orderedLayerBuffer.sort(LAYER_COMPARATOR);   // List.sort 是稳定排序
+        return orderedLayerBuffer;
     }
 
     /**
@@ -160,7 +165,7 @@ public class UISystem {
 
     public void addGlobalLayer(UILayer uiLayer) {
         globalLayers.add(uiLayer);
-        globalLayers.sort(Comparator.comparingInt(l -> l.priority));   // 稳定排序，同优先级保持添加顺序
+        globalLayers.sort(LAYER_COMPARATOR);   // 稳定排序，同优先级保持添加顺序
     }
 
     public void dispose() {

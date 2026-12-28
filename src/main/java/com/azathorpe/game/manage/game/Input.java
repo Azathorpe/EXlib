@@ -27,6 +27,12 @@ public class Input {
     // 采集鼠标动作 FIXME: 这里后面大概率不能留
     MousePicker mousePicker = new MousePicker();
 
+    // 每帧复用缓冲，避免 GLFW 查询与拾取时分配临时对象
+    private final double[] cursorX = new double[1];
+    private final double[] cursorY = new double[1];
+    private final Vector3f mouseWorld = new Vector3f();
+    private final List<BoxCollider2D> colliderBuffer = new ArrayList<>();
+
     /**
      * 鼠标回调 全局通过这个注册
      */
@@ -68,20 +74,21 @@ public class Input {
         if (cameraSystem.getActiveCamera() == null)
             return;
 
-        // 1. 收集所有 BoxCollider2D
-        List<BoxCollider2D> colliders = new ArrayList<>();
-        for (GameObject go : currentScene.getGameObject()) {
-            go.getComponentSafely(BoxCollider2D.class).ifPresent(colliders::add);
+        // 1. 收集所有 BoxCollider2D（复用缓冲）
+        colliderBuffer.clear();
+        for (GameObject go : currentScene.getGameObjectList()) {
+            BoxCollider2D collider = go.getComponentOrNull(BoxCollider2D.class);
+            if (collider != null)
+                colliderBuffer.add(collider);
         }
 
         // 需要先知道当前鼠标世界坐标（用最新 cursor pos）
-        double[] mx = new double[1], my = new double[1];
-        glfwGetCursorPos(window.getHandle(), mx, my);
+        glfwGetCursorPos(window.getHandle(), cursorX, cursorY);
         // 屏幕坐标 → 世界坐标（由摄像机系统转换）
-        Vector3f world = cameraSystem.screenToWorld(mx[0], my[0]);
+        cameraSystem.screenToWorld(cursorX[0], cursorY[0], 0f, mouseWorld);
 
         // 更新 hover（保证 pressed 时 hovered 是最新的）
-        mousePicker.update(game, colliders, world.x, world.y);
+        mousePicker.update(game, colliderBuffer, mouseWorld.x, mouseWorld.y);
     }
 
     /**

@@ -49,6 +49,7 @@
   - `UpdateComponent`：每帧逻辑回调 `input(Game)`。
   - `BoxCollider2D`：AABB 2D 碰撞与回调；实现 `MouseInteractive`。
 - 同一 `GameObject` 允许挂载多个同类组件；组件通过 `getComponent(Class)`（不存在抛异常）或 `getComponentSafely(Class)`（返回 `Optional`）获取。
+- 主循环/渲染高频路径不要分配临时对象：组件查询用 `getComponentOrNull(Class)`（不分配 `Optional`），遍历物体用 `Scene.getGameObjectList()` 只读视图（`getGameObject()` 会拷贝数组），循环中的临时数组、集合、向量应复用为成员字段。
 - 新组件应继承 `Component`，并利用 `getOwner()` 访问宿主。
 - 父子层级通过 `setParent` / `addChild` 维护；`Scene` 中的物体通常 `setParent(game)`，让 `getRoot()` 能找到 `Game` 实例。
 - 复用对象集合用 `Prefab` 组织，再通过 `Scene.addGameObject(...)` 放入场景。
@@ -175,11 +176,10 @@
 
 1. `Scene.update` 遍历每个物体的全部 `UpdateComponent`；`Transform` 支持父子层级变换与相机跟随。
 2. 碰撞系统完善：碰撞遍历/配对顺序确定化、高速穿透处理、碰撞层/掩码、Broadphase 空间划分（物体数量增多时）。
-3. 减少主循环每帧内存分配：`Scene.update` 的 collider 收集列表、`Input.update` 的临时数组/列表、实体运动中的临时 `Vector3f` 等改为复用缓存，降低 GC 抖动。
-4. 资源生命周期进一步扩展：共享缓存的分场景引用计数、资源热重载与延迟卸载（场景自动释放与 `onEnter`/`onExit`/`onDispose` 生命周期已完成）。
-5. 音频系统体验优化：事件音效接入与场景音效管理、`AudioSource` 组件、3D 定位音源与监听器同步、音量设置持久化与热重载（BGM 流式播放已完成）。
-6. 渲染能力扩展：为 3D 几何体自动计算 AABB 并接入剔除；动态合批扩展索引合批、法线/切空间变换与更多内置几何体；透明物体排序与混合状态管理。
-7. 摄像机系统扩展：多摄像机同时渲染、分屏/视口区域、渲染层过滤、`CameraFollow` 平滑跟随/死区/震动组件与视锥平面缓存（当前只启用单个最高优先级主摄像机）。
-8. 输入与 UI 完善：`MOUSE_ENTER`/`MOUSE_EXIT` 事件真正分发；UI 字体多页图集、按脏区域增量上传、裁剪与布局扩展。
-9. 自动化测试：将 CameraSystem 数学、音频解码、RenderQueue 排序/合批、PhysicsSystem 碰撞、时间步长/Transform 矩阵等已有验证整理为正式测试。
-10. 补全 Arkanoid：`MapLoader`、关卡文件解析、道具效果等（在遵守上述规则前提下实现）。
+3. 资源生命周期进一步扩展：共享缓存的分场景引用计数、资源热重载与延迟卸载（场景自动释放与 `onEnter`/`onExit`/`onDispose` 生命周期已完成）。
+4. 音频系统体验优化：事件音效接入与场景音效管理、`AudioSource` 组件、3D 定位音源与监听器同步、音量设置持久化与热重载（BGM 流式播放已完成）。
+5. 渲染能力扩展：为 3D 几何体自动计算 AABB 并接入剔除；动态合批扩展索引合批、法线/切空间变换与更多内置几何体；透明物体排序与混合状态管理。
+6. 摄像机系统扩展：多摄像机同时渲染、分屏/视口区域、渲染层过滤、`CameraFollow` 平滑跟随/死区/震动组件与视锥平面缓存（当前只启用单个最高优先级主摄像机）。
+7. 输入与 UI 完善：`MOUSE_ENTER`/`MOUSE_EXIT` 事件真正分发；UI 字体多页图集、按脏区域增量上传、裁剪与布局扩展。
+8. 自动化测试：将 CameraSystem 数学、音频解码、RenderQueue 排序/合批、PhysicsSystem 碰撞、时间步长/Transform 矩阵等已有验证整理为正式测试。
+9. 补全 Arkanoid：`MapLoader`、关卡文件解析、道具效果等（在遵守上述规则前提下实现）。
