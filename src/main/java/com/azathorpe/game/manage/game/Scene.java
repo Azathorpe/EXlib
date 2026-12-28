@@ -67,6 +67,7 @@ public class Scene {
     public Scene(Game game) {
         this.identifier = UUID.randomUUID().toString();
         cameraSystem.setViewportSize(game.getWindow().WINDOW_WIDTH, game.getWindow().WINDOW_HEIGHT);
+        cameraSystem.setFramebufferSize(game.getWindow().FRAMEBUFFER_WIDTH, game.getWindow().FRAMEBUFFER_HEIGHT);
         putGameObject(game);
         putGameSceneUI(game);
 
@@ -76,6 +77,7 @@ public class Scene {
     public Scene(Game game, String identifier) {
         this.identifier = identifier;
         cameraSystem.setViewportSize(game.getWindow().WINDOW_WIDTH, game.getWindow().WINDOW_HEIGHT);
+        cameraSystem.setFramebufferSize(game.getWindow().FRAMEBUFFER_WIDTH, game.getWindow().FRAMEBUFFER_HEIGHT);
         putGameObject(game);
         putGameSceneUI(game);
 

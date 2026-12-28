@@ -22,6 +22,9 @@ public final class Window {
 
     public int WINDOW_WIDTH = 800;
     public int WINDOW_HEIGHT = 600;
+    // 实际帧缓冲像素尺寸（HiDPI/系统缩放下可能大于逻辑窗口尺寸）
+    public int FRAMEBUFFER_WIDTH = 800;
+    public int FRAMEBUFFER_HEIGHT = 600;
 
     public void run() {
         System.out.println("Hello LWJGL " + Version.getVersion() + "!");
@@ -70,6 +73,21 @@ public final class Window {
 
         // Make the OpenGL context current
         glfwMakeContextCurrent(window);
+        // 记录真实窗口与帧缓冲尺寸，供所有后续创建的 Scene 与摄像机系统使用
+        try (MemoryStack stack = stackPush()) {
+            IntBuffer w = stack.mallocInt(1);
+            IntBuffer h = stack.mallocInt(1);
+            glfwGetWindowSize(window, w, h);
+            if (w.get(0) > 0 && h.get(0) > 0) {
+                WINDOW_WIDTH = w.get(0);
+                WINDOW_HEIGHT = h.get(0);
+            }
+            glfwGetFramebufferSize(window, w, h);
+            if (w.get(0) > 0 && h.get(0) > 0) {
+                FRAMEBUFFER_WIDTH = w.get(0);
+                FRAMEBUFFER_HEIGHT = h.get(0);
+            }
+        }
         // Enable v-sync
         glfwSwapInterval(1);
 

@@ -82,6 +82,8 @@ public abstract class Game extends GameObject implements IGame {
             glfwGetFramebufferSize(getWindowHandle(), w, h);   // ← 帧缓冲尺寸，不是窗口尺寸
             int fbW = Math.max(1, w.get(0));
             int fbH = Math.max(1, h.get(0));
+            window.FRAMEBUFFER_WIDTH = fbW;
+            window.FRAMEBUFFER_HEIGHT = fbH;
             glViewport(0, 0, fbW, fbH);
             Scene scene = getCurrentScene();
             if (scene != null) {
@@ -91,6 +93,8 @@ public abstract class Game extends GameObject implements IGame {
         }
 
         glfwSetFramebufferSizeCallback(getWindowHandle(), (win, width, height) -> {
+            window.FRAMEBUFFER_WIDTH = width;
+            window.FRAMEBUFFER_HEIGHT = height;
             glViewport(0, 0, width, height);
             Scene scene = getCurrentScene();
             if (scene != null)
