@@ -131,7 +131,7 @@ public class Scene {
         physics.update(frameColliders);
 
         // 3. 更新摄像机系统（在逻辑更新之后、渲染之前）
-        cameraSystem.update(this);
+        cameraSystem.update(this, game.getDeltaTime());
     }
 
     /**

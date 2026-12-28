@@ -2,6 +2,7 @@ package com.azathorpe.game.system;
 
 import com.azathorpe.game.gameobj.GameObject;
 import com.azathorpe.game.gameobj.components.Camera;
+import com.azathorpe.game.gameobj.components.CameraFollow;
 import com.azathorpe.game.gameobj.components.base.Transform;
 import com.azathorpe.game.manage.game.Scene;
 import org.joml.Matrix4f;
@@ -60,14 +61,18 @@ public class CameraSystem {
     /**
      * 扫描场景摄像机并更新活动摄像机矩阵
      */
-    public void update(Scene scene) {
+    public void update(Scene scene, float deltaTime) {
         cameras.clear();
         for (GameObject go : scene.getGameObjectList()) {
             Camera camera = go.getComponentOrNull(Camera.class);
             if (camera == null || !camera.isEnabled() || camera.getOwner() == null)
                 continue;
-            if (camera.getOwner().getComponentOrNull(Transform.class) != null)
-                cameras.add(camera);
+            if (camera.getOwner().getComponentOrNull(Transform.class) == null)
+                continue;
+            CameraFollow follow = camera.getOwner().getComponentOrNull(CameraFollow.class);
+            if (follow != null)
+                follow.update(camera, deltaTime);
+            cameras.add(camera);
         }
         // 优先级高者胜出；相同优先级保持场景顺序
         cameras.sort(PRIORITY_COMPARATOR);

@@ -46,6 +46,30 @@ public class Transform extends Component {
         return getWorldPosition(new Vector3f());
     }
 
+    /**
+     * 设置世界坐标位置（会自动换算为相对父级 Transform 的局部坐标）
+     */
+    public void setWorldPosition(Vector3f worldPosition) {
+        GameObject owner = getOwner();
+        GameObject parent = owner != null ? owner.getParent() : null;
+        if (parent == null) {
+            position.set(worldPosition);
+            return;
+        }
+        Matrix4f parentMatrix = new Matrix4f();
+        applyParentNode(parent, parentMatrix);
+        parentMatrix.invert().transformPosition(worldPosition, position);
+    }
+
+    private static void applyParentNode(GameObject node, Matrix4f dest) {
+        if (node == null)
+            return;
+        applyAncestors(node.getParent(), dest);
+        Transform transform = node.getComponentOrNull(Transform.class);
+        if (transform != null)
+            transform.applyLocal(dest);
+    }
+
     private static void applyAncestors(GameObject parent, Matrix4f dest) {
         if (parent == null)
             return;
