@@ -102,6 +102,20 @@
             <classifier>natives-linux</classifier>
             <scope>runtime</scope>
         </dependency>
+
+        <!--        openal-->
+        <dependency>
+            <groupId>org.lwjgl</groupId>
+            <artifactId>lwjgl-openal</artifactId>
+            <version>${lwjgl.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.lwjgl</groupId>
+            <artifactId>lwjgl-openal</artifactId>
+            <version>${lwjgl.version}</version>
+            <classifier>${native.target}</classifier>
+            <scope>runtime</scope>
+        </dependency>
         <!--调试工具-->
         <dependency>
             <groupId>io.github.spair</groupId>
