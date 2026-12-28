@@ -89,24 +89,37 @@ public class GameObject {
     // 子父
 
     /**
-     * 设置父物体
-     * <!!>注意⚠️: 设置父组件时, 同时添加到父的子
+     * 设置父物体；会自动从旧父物体移除并避免重复添加与循环引用
      *
-     * @param parent 父
+     * @param parent 父物体，null 表示解除父子关系
      */
     public void setParent(GameObject parent) {
+        if (this.parent == parent)
+            return;
+        if (parent != null) {
+            GameObject ancestor = parent;
+            while (ancestor != null) {
+                if (ancestor == this)
+                    throw new IllegalArgumentException("Cannot set a GameObject as a child of itself or its descendant");
+                ancestor = ancestor.getParent();
+            }
+        }
+        if (this.parent != null)
+            this.parent.children.remove(this);
         this.parent = parent;
-        parent.children.add(this);
+        if (parent != null && !parent.children.contains(this))
+            parent.children.add(this);
     }
 
     /**
      * 添加子物体
      *
-     * @param child 子
+     * @param child 子物体
      */
     public void addChild(GameObject child) {
+        if (child == null)
+            throw new IllegalArgumentException("Child cannot be null");
         child.setParent(this);
-        children.add(child);
     }
 
     public GameObject getRoot() {

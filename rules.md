@@ -43,7 +43,7 @@
 
 - 所有物体要么是 `GameObject` 的实例，要么继承 `GameObject`；实体类负责在构造时用 `addComponent(...)` 组装组件。
 - 行为与数据优先放进组件：
-  - `Transform`：位置、旋转、缩放；`getModel()` 生成模型矩阵。
+  - `Transform`：局部位置、旋转、缩放；`getModel()` 沿带 `Transform` 的父链累加生成世界模型矩阵，`getWorldPosition(...)` 获取世界坐标；没有父 `Transform` 时局部坐标等同世界坐标。
   - `Mesh`：VAO/VBO/顶点数等几何数据。
   - `Material`：`Program` 与可选 `Texture`，支持纹理或纯色。
   - `UpdateComponent`：每帧逻辑回调 `input(Game)`。
@@ -51,9 +51,10 @@
 - 同一 `GameObject` 允许挂载多个同类组件；组件通过 `getComponent(Class)`（不存在抛异常）或 `getComponentSafely(Class)`（返回 `Optional`）获取。
 - 主循环/渲染高频路径不要分配临时对象：组件查询用 `getComponentOrNull(Class)`（不分配 `Optional`），遍历物体用 `Scene.getGameObjectList()` 只读视图（`getGameObject()` 会拷贝数组），循环中的临时数组、集合、向量应复用为成员字段。
 - 新组件应继承 `Component`，并利用 `getOwner()` 访问宿主。
-- 父子层级通过 `setParent` / `addChild` 维护；`Scene` 中的物体通常 `setParent(game)`，让 `getRoot()` 能找到 `Game` 实例。
+- 父子层级通过 `setParent` / `addChild` 维护；`setParent` 会自动从旧父移除、去重并检测循环引用；`Scene` 中的物体通常 `setParent(game)`，让 `getRoot()` 能找到 `Game` 实例。
+- 场景物体列表仍是平铺的，父子关系会影响 `Transform` 世界矩阵、物理世界坐标与摄像机姿态；子物体仍需加入 `Scene` 才会执行 `UpdateComponent`、渲染与碰撞，不会自动递归遍历子物体。
 - 复用对象集合用 `Prefab` 组织，再通过 `Scene.addGameObject(...)` 放入场景。
-- 已知约束（待改进）：当前场景只执行每个物体第一个 `UpdateComponent`，目标规范是遍历该物体全部 `UpdateComponent`；`Transform` 暂不累加父节点变换。新增功能不要依赖这些旧限制。
+- 已知约束（待改进）：当前场景只执行每个物体第一个 `UpdateComponent`，目标规范是遍历该物体全部 `UpdateComponent`。新增功能不要依赖这些旧限制。
 
 ## 4. 场景、Game 与生命周期
 
@@ -74,7 +75,7 @@
 - 共享几何体通过 `GeometryCache` / `MeshFactory` 获取，顶点属性统一使用 `VertexFormat` 约定（location 0 位置、1 UV/顶点色、2 法线；实例属性 2-6）。
 - 绘制路径：普通索引绘制、GPU 实例化（Program 通过 `ProgramCache.registerInstancedVariant` 注册变体，按 Geometry+Program+Texture 分组）、动态合批（无 EBO/无 `MODEL` uniform、同一顶点布局的物体合并到动态 VBO）。
 - 摄像机使用独立系统：场景中的摄像机必须是挂载了 `Camera` 组件（同时有 `Transform`）的 `GameObject`，通过 `Scene.getCameraSystem()` 查询与转换坐标；不要绕过系统直接保存或修改 view/projection 矩阵。
-- `Camera` 组件只保存配置与优先级，姿态由所属物体的 `Transform` 驱动：2D 正交使用 `Transform.position`、`Transform.rotation.z` 与 `Camera.zoom`；3D 透视默认使用 `Transform.position + rotation`，也可用 `Camera.lookAt(...)` 覆盖朝向。
+- `Camera` 组件只保存配置与优先级，姿态由所属物体的 `Transform`（含父子层级后的世界变换）驱动：2D 正交使用世界位置的 x/y、世界旋转 z 与 `Camera.zoom`；3D 透视默认使用世界位置 + 世界旋转，也可用 `Camera.lookAt(...)` 覆盖朝向。
 - `CameraSystem.update(scene)` 在 `Scene.update` 的逻辑/物理更新之后、渲染之前调用；自动正交（`setOrthographicSize`）与自动透视（`setPerspective`）按当前视口自动计算宽高比，固定正交使用 `setOrthographicBounds`。
 - 派生矩阵只通过 `CameraSystem.getViewProjection(dest)` 等复制接口读取；世界鼠标拾取统一使用 `CameraSystem.screenToWorld(...)`，不要从外部直接改投影矩阵。
 - 纯 UI 场景可以不创建摄像机，此时 `Scene.render` 跳过世界渲染；UI 仍由 `UISystem` 独立渲染。
@@ -175,7 +176,7 @@
 
 ## 13. 当前待改进方向（优先级参考）
 
-1. `Scene.update` 遍历每个物体的全部 `UpdateComponent`；`Transform` 支持父子层级变换与相机跟随。
+1. `Scene.update` 遍历每个物体的全部 `UpdateComponent`；增加 `CameraFollow` 等基于 `Transform` 层级的摄像机跟随/平滑/死区/震动组件。
 2. 物理系统高级扩展：实体位置分离/刚体组件、质量与冲量解算、碰撞层管理辅助 API 等按需扩展（确定性顺序、Swept AABB 防穿透、层/掩码过滤与 Sweep-and-Prune Broadphase 已完成）。
 3. 资源生命周期进一步扩展：共享缓存的分场景引用计数、资源热重载与延迟卸载（场景自动释放与 `onEnter`/`onExit`/`onDispose` 生命周期已完成）。
 4. 音频系统体验优化：事件音效接入与场景音效管理、`AudioSource` 组件、3D 定位音源与监听器同步、音量设置持久化与热重载（BGM 流式播放已完成）。

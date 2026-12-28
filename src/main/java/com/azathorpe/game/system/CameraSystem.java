@@ -5,6 +5,7 @@ import com.azathorpe.game.gameobj.components.Camera;
 import com.azathorpe.game.gameobj.components.base.Transform;
 import com.azathorpe.game.manage.game.Scene;
 import org.joml.Matrix4f;
+import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
 
@@ -28,6 +29,10 @@ public class CameraSystem {
     private final Matrix4f view = new Matrix4f();
     private final Matrix4f projection = new Matrix4f();
     private final Matrix4f viewProjection = new Matrix4f();
+    private final Matrix4f cameraWorldMatrix = new Matrix4f();
+    private final Vector3f cameraWorldPosition = new Vector3f();
+    private final Vector3f cameraWorldRotation = new Vector3f();
+    private final Quaternionf cameraWorldRotationQuat = new Quaternionf();
 
     // 临时对象，避免坐标转换时每帧分配
     private final Matrix4f inverseViewProjection = new Matrix4f();
@@ -90,13 +95,18 @@ public class CameraSystem {
 
     private void recalculate(Camera camera) {
         Transform transform = camera.getOwner().getComponent(Transform.class);
+        // 摄像机姿态也支持父子层级：先求世界变换
+        transform.getModel(cameraWorldMatrix);
+        cameraWorldMatrix.getTranslation(cameraWorldPosition);
+        cameraWorldMatrix.getNormalizedRotation(cameraWorldRotationQuat)
+                .getEulerAnglesXYZ(cameraWorldRotation);
 
         if (camera.getProjectionType() == Camera.ProjectionType.ORTHOGRAPHIC) {
             float zoom = camera.getZoom();
             view.identity()
                     .scale(zoom, zoom, 1f)
-                    .rotateZ(-transform.rotation.z)
-                    .translate(-transform.position.x, -transform.position.y, -transform.position.z);
+                    .rotateZ(-cameraWorldRotation.z)
+                    .translate(-cameraWorldPosition.x, -cameraWorldPosition.y, -cameraWorldPosition.z);
 
             if (camera.hasExplicitOrthoBounds()) {
                 projection.identity().ortho(
@@ -115,11 +125,11 @@ public class CameraSystem {
         } else {
             if (camera.isUseLookAt()) {
                 // JOML 的 lookAt 不会重置已有矩阵，必须先回到单位矩阵
-                view.identity().lookAt(transform.position, camera.getLookAtTarget(), camera.getLookAtUp());
+                view.identity().lookAt(cameraWorldPosition, camera.getLookAtTarget(), camera.getLookAtUp());
             } else {
                 tempModel.identity()
-                        .translate(transform.position)
-                        .rotateXYZ(transform.rotation);
+                        .translate(cameraWorldPosition)
+                        .rotateXYZ(cameraWorldRotation);
                 view.set(tempModel).invert();
             }
             projection.identity().perspective(

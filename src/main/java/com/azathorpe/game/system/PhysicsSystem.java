@@ -1,6 +1,7 @@
 package com.azathorpe.game.system;
 
 import com.azathorpe.game.gameobj.components.BoxCollider2D;
+import org.joml.Vector3f;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -43,6 +44,8 @@ public class PhysicsSystem {
     private float[] minY = new float[64];
     private float[] maxY = new float[64];
     private int[] sortedOrder = new int[64];
+
+    private final Vector3f centerScratch = new Vector3f();
 
     private int physicsFrame = 0;
 
@@ -121,7 +124,8 @@ public class PhysicsSystem {
         // 5. 记录本帧结束位置，作为下一帧 Swept 检测的起点
         for (int i = 0; i < count; i++) {
             BoxCollider2D collider = colliders.get(i);
-            collider.recordPreviousCenter(collider.getCenterX(), collider.getCenterY(), frame);
+            collider.getWorldCenter(centerScratch);
+            collider.recordPreviousCenter(centerScratch.x, centerScratch.y, frame);
         }
 
         swapPairBuffers();
@@ -168,8 +172,9 @@ public class PhysicsSystem {
     private void fillColliderData(List<BoxCollider2D> colliders, int count, int frame) {
         for (int i = 0; i < count; i++) {
             BoxCollider2D collider = colliders.get(i);
-            float cx = collider.getCenterX();
-            float cy = collider.getCenterY();
+            collider.getWorldCenter(centerScratch);
+            float cx = centerScratch.x;
+            float cy = centerScratch.y;
             curX[i] = cx;
             curY[i] = cy;
             halfWidths[i] = collider.halfWidth;

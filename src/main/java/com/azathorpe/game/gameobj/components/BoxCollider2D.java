@@ -2,6 +2,7 @@ package com.azathorpe.game.gameobj.components;
 
 import com.azathorpe.game.gameobj.Component;
 import com.azathorpe.game.gameobj.components.base.Transform;
+import org.joml.Vector3f;
 
 /**
  * 2D 碰撞箱
@@ -27,6 +28,9 @@ public abstract class BoxCollider2D extends Component implements MouseInteractiv
      * 可碰撞的层位掩码（默认所有层）
      */
     public int mask = -1;
+
+    // 世界中心缓存，避免 getCenterX/getCenterY 反复触发矩阵计算
+    private final Vector3f worldCenterCache = new Vector3f();
 
     // 连续碰撞检测用的上一物理帧中心位置（由 PhysicsSystem 维护）
     private float previousCenterX;
@@ -65,11 +69,18 @@ public abstract class BoxCollider2D extends Component implements MouseInteractiv
      * 从 owner 的 Transform 取世界位置，得到 AABB
      */
     public float getCenterX() {
-        return getOwner().getComponent(Transform.class).position.x;
+        return getWorldCenter(worldCenterCache).x;
     }
 
     public float getCenterY() {
-        return getOwner().getComponent(Transform.class).position.y;
+        return getWorldCenter(worldCenterCache).y;
+    }
+
+    /**
+     * 获取考虑父子层级后的世界中心坐标
+     */
+    public Vector3f getWorldCenter(Vector3f dest) {
+        return getOwner().getComponent(Transform.class).getWorldPosition(dest);
     }
 
     // AABB 相交判断
