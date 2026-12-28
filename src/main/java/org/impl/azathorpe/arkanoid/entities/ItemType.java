@@ -29,15 +29,21 @@ public enum ItemType {
         @Override
         public void apply(Game game) {
             // 简化：只加球速，真正多球要复制 Ball 实体
-            Arrays.stream(game.getCurrentScene().getGameObject()).forEach(go -> {
-                if (go instanceof Ball b) {
-                    Ball ball;
-                    ball = new Ball(0.02f, 16, 16, Pal.WHITE);
-                    ball.setParent(game);
-                    game.getCurrentScene().addGameObject(ball);
-                    b.mulBallSpeed(1.2f);
-                }
-            });
+//            Arrays.stream(game.getCurrentScene().getGameObject()).forEach(go -> {
+//                if (go instanceof Ball b) {
+//                    Ball ball;
+//                    ball = new Ball(0.02f, 16, 16, Pal.WHITE);
+//                    ball.setParent(game);
+//                    game.getCurrentScene().addGameObject(ball);
+//                    b.mulBallSpeed(1.2f);
+//                }
+//            });
+            for (int i = 0; i < 50; i++) {
+                Ball ball;
+                ball = new Ball(0.02f, 16, 16, Pal.WHITE);
+                ball.setParent(game);
+                game.getCurrentScene().addGameObject(ball);
+            }
         }
     },
     SLOW_BALL(Pal.BLUE) {        // 减速球

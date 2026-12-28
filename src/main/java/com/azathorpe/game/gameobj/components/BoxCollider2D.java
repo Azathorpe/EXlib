@@ -19,6 +19,49 @@ public abstract class BoxCollider2D extends Component implements MouseInteractiv
     public boolean isTrigger = false;
 
     /**
+     * 碰撞层位掩码（默认 1 << 0）
+     */
+    public int layer = 1;
+
+    /**
+     * 可碰撞的层位掩码（默认所有层）
+     */
+    public int mask = -1;
+
+    // 连续碰撞检测用的上一物理帧中心位置（由 PhysicsSystem 维护）
+    private float previousCenterX;
+    private float previousCenterY;
+    private int previousCenterFrame = -1;
+
+    /**
+     * 双方层/掩码是否允许碰撞
+     */
+    public boolean canCollideWith(BoxCollider2D other) {
+        return (layer & other.mask) != 0 && (other.layer & mask) != 0;
+    }
+
+    public float getPreviousCenterX() {
+        return previousCenterX;
+    }
+
+    public float getPreviousCenterY() {
+        return previousCenterY;
+    }
+
+    public int getPreviousCenterFrame() {
+        return previousCenterFrame;
+    }
+
+    /**
+     * 记录上一物理更新帧的中心位置（内部使用）
+     */
+    public void recordPreviousCenter(float x, float y, int frame) {
+        this.previousCenterX = x;
+        this.previousCenterY = y;
+        this.previousCenterFrame = frame;
+    }
+
+    /**
      * 从 owner 的 Transform 取世界位置，得到 AABB
      */
     public float getCenterX() {
@@ -51,5 +94,22 @@ public abstract class BoxCollider2D extends Component implements MouseInteractiv
     }
 
     public void onExitCollider2D(BoxCollider2D other) {
+    }
+
+    /**
+     * 带碰撞信息的进入回调
+     * <p>
+     * 默认转调旧回调以保持兼容。normal 从对方指向自身，沿该方向分离；
+     * hitTime 为 0..1 的连续碰撞命中时刻，0 表示当前帧静态重叠。
+     */
+    public void onEnterCollider2D(BoxCollider2D other, float normalX, float normalY, float hitTime) {
+        onEnterCollider2D(other);
+    }
+
+    /**
+     * 带碰撞信息的持续碰撞回调
+     */
+    public void onStayCollider2D(BoxCollider2D other, float normalX, float normalY, float hitTime) {
+        onStayCollider2D(other);
     }
 }

@@ -129,11 +129,12 @@
 ## 8. 物理与碰撞
 
 - 2D 碰撞使用 `BoxCollider2D` 的 AABB，碰撞回调为 `onEnterCollider2D` / `onStayCollider2D` / `onExitCollider2D`。
+- 带碰撞信息的回调重载为 `onEnterCollider2D(other, normalX, normalY, hitTime)` / `onStayCollider2D(...)`，默认转调旧回调保持兼容；`normal` 从对方指向自身（沿该方向分离），`hitTime` 为 0..1 的连续碰撞命中时刻（0 表示静态重叠）。
 - 物理系统只负责检测与分发回调，碰撞响应（反弹、加速、销毁等）由具体实体/组件自行处理。
-- `isTrigger` 用于标记“只回调不阻挡”；实现碰撞逻辑时不要假设物理系统会自动解算穿透。
-- 物体数量较大的场景才考虑优化 `O(n²)` 两两检测；小球类游戏当前实现可接受。
-- 目标规范：碰撞遍历和配对顺序应确定、可复现，不依赖 `identityHashCode` 等不确定顺序（待改进）。
-- 高速物体要处理穿透风险（如球速过大时需连续碰撞或子步进，待改进）。
+- `isTrigger` 用于标记“只回调不阻挡”；目前物理系统仍不做自动位置分离/刚体解算，不要假设其会自动推出穿透物体。
+- 碰撞层通过 `BoxCollider2D.layer`（层位掩码，默认 `1`）与 `mask`（可碰撞层掩码，默认 `-1` 所有层）过滤，双方 `(a.layer & b.mask) != 0 && (b.layer & a.mask) != 0` 才检测。
+- `PhysicsSystem` 使用 Sweep-and-Prune Broadphase，并通过记录碰撞体上一物理帧中心做 Swept AABB 连续检测防止高速穿透；碰撞对按碰撞体在场景中的索引排序，`enter`/`stay`/`exit` 回调顺序确定、可复现，不依赖 `identityHashCode`。
+- 新增需要连续碰撞的实体时不要手动修改 `BoxCollider2D` 的上一帧位置记录；由 `PhysicsSystem` 每帧统一维护。
 
 ## 9. 时间与确定性
 
@@ -175,7 +176,7 @@
 ## 13. 当前待改进方向（优先级参考）
 
 1. `Scene.update` 遍历每个物体的全部 `UpdateComponent`；`Transform` 支持父子层级变换与相机跟随。
-2. 碰撞系统完善：碰撞遍历/配对顺序确定化、高速穿透处理、碰撞层/掩码、Broadphase 空间划分（物体数量增多时）。
+2. 物理系统高级扩展：实体位置分离/刚体组件、质量与冲量解算、碰撞层管理辅助 API 等按需扩展（确定性顺序、Swept AABB 防穿透、层/掩码过滤与 Sweep-and-Prune Broadphase 已完成）。
 3. 资源生命周期进一步扩展：共享缓存的分场景引用计数、资源热重载与延迟卸载（场景自动释放与 `onEnter`/`onExit`/`onDispose` 生命周期已完成）。
 4. 音频系统体验优化：事件音效接入与场景音效管理、`AudioSource` 组件、3D 定位音源与监听器同步、音量设置持久化与热重载（BGM 流式播放已完成）。
 5. 渲染能力扩展：为 3D 几何体自动计算 AABB 并接入剔除；动态合批扩展索引合批、法线/切空间变换与更多内置几何体；透明物体排序与混合状态管理。

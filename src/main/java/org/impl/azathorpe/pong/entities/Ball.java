@@ -153,28 +153,15 @@ public class Ball extends GameObject {
 
         this.addComponent(new BoxCollider2D() {
             @Override
-            public void onEnterCollider2D(BoxCollider2D other) {
+            public void onEnterCollider2D(BoxCollider2D other, float normalX, float normalY, float hitTime) {
                 if (!(other.getOwner() instanceof Paddle || other.getOwner() instanceof Obstacle))
                     return;
 
-                BoxCollider2D self = this;
-                float bx = self.getCenterX(), by = self.getCenterY();
-                float bw = self.halfWidth, bh = self.halfHeight;
-                float ox = other.getCenterX(), oy = other.getCenterY();
-                float ow = other.halfWidth, oh = other.halfHeight;
-
-                float overlapX = (bw + ow) - Math.abs(bx - ox);
-                float overlapY = (bh + oh) - Math.abs(by - oy);
-
-                // 只反转穿透更浅的轴
-                if (overlapX < overlapY) {
-                    // 水平碰撞
-                    if (bx < ox) direction.x = -Math.abs(direction.x);
-                    else direction.x = Math.abs(direction.x);
-                } else {
-                    // 垂直碰撞
-                    if (by < oy) direction.y = -Math.abs(direction.y);
-                    else direction.y = Math.abs(direction.y);
+                // normal 从对方指向自身，沿法线方向反弹
+                if (Math.abs(normalX) >= Math.abs(normalY) && normalX != 0f) {
+                    direction.x = normalX > 0f ? Math.abs(direction.x) : -Math.abs(direction.x);
+                } else if (normalY != 0f) {
+                    direction.y = normalY > 0f ? Math.abs(direction.y) : -Math.abs(direction.y);
                 }
 
                 if (other.getOwner() instanceof Paddle) curBallSpeed += 0.001f;
