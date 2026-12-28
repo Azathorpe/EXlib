@@ -60,6 +60,9 @@ public class Scene {
     boolean debugEnabled;
     DebugRenderer debugRenderer;
 
+    // 3D 背面剔除开关（默认关闭，避免影响 2D 平面物体；世界渲染 pass 结束会恢复关闭）
+    private boolean cullFaceEnabled = false;
+
     // 生命周期状态
     private boolean active = false;
     private boolean disposed = false;
@@ -93,6 +96,18 @@ public class Scene {
         // 渲染视口必须使用真实帧缓冲像素尺寸，HiDPI/缩放屏下不能使用逻辑窗口尺寸
         int fbWidth = cameraSystem.getFramebufferWidth();
         int fbHeight = cameraSystem.getFramebufferHeight();
+
+        // 世界渲染 pass 显式设置深度/剔除状态，不依赖上一帧 UI pass 遗留状态
+        glEnable(GL_DEPTH_TEST);
+        glDepthFunc(GL_LEQUAL);
+        glDepthMask(true);
+        if (cullFaceEnabled) {
+            glCullFace(GL_BACK);
+            glFrontFace(GL_CCW);
+            glEnable(GL_CULL_FACE);
+        } else {
+            glDisable(GL_CULL_FACE);
+        }
 
         for (Camera camera : cameras) {
             int vpX = Math.round(camera.getViewportX() * fbWidth);
@@ -150,7 +165,8 @@ public class Scene {
             }
         }
 
-        // 恢复全屏视口与裁剪状态，避免影响后续 UI 渲染
+        // 恢复全屏视口与裁剪状态，关闭背面剔除，避免影响后续 UI 渲染
+        glDisable(GL_CULL_FACE);
         glDisable(GL_SCISSOR_TEST);
         glViewport(0, 0, fbWidth, fbHeight);
     }
@@ -342,6 +358,17 @@ public class Scene {
 
     public CameraSystem getCameraSystem() {
         return cameraSystem;
+    }
+
+    /**
+     * 设置世界渲染 pass 是否启用背面剔除（默认关闭；世界渲染结束后会自动关闭）
+     */
+    public void setCullFaceEnabled(boolean enabled) {
+        this.cullFaceEnabled = enabled;
+    }
+
+    public boolean isCullFaceEnabled() {
+        return cullFaceEnabled;
     }
 
     public String getIdentifier() {
