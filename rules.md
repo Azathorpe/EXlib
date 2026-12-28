@@ -1,0 +1,163 @@
+# 项目规则（LWJGL_First）
+
+本文件是这个基于 LWJGL 的仿 Unity 引擎及其示例游戏的开发约束与约定。后续所有引擎改动和游戏实现都必须遵守；部分条目属于“目标规范”，现状尚未完全满足的会在文中标注“待改进”。
+
+## 1. 项目定位
+
+- 技术栈：Java 21、LWJGL 3.4.3（GLFW / OpenGL 3.3 Core）、JOML、STB、FreeType、ImGui（调试）。
+- 目标：做一个轻量、易用、具有 Unity 风格的组件式 2D/3D 游戏引擎。
+- 核心特征：所有游戏物体继承或直接使用 `GameObject`，通过挂载组件（`Component`）扩展内容与行为，优先组合而不是继承。
+- 引擎层代码在 `com.azathorpe` 包下，具体游戏实现在 `org.impl.azathorpe` 包下。
+- 引擎 API 应让使用者写游戏逻辑时尽量不接触 OpenGL 细节；常见操作应直观、短小、可链式调用。
+
+## 2. 包结构与分层
+
+引擎代码（`src/main/java/com/azathorpe`）：
+
+- `game.manage.game`：`Game`、`IGame`、`Scene`、`SceneManager`、`Window`、`Input`、`Camera`。
+- `game.manage`：`MousePicker`、`Prefab`；`game.manage.debugger`：`DebugRenderer`。
+- `game.gameobj`：`GameObject`、`Component`。
+  - `game.gameobj.components.base`：`Transform`、`Mesh`、`Material`。
+  - `game.gameobj.components`：`BoxCollider2D`、`UpdateComponent`、`MouseInteractive`。
+- `game.opengl`：`VAO`、`VBO`、`VertexAttribPointer`；`game.opengl.shader`：`Shader`、`VertexShader`、`FragmentShader`、`Program`、`Texture`。
+- `game.system`：`PhysicsSystem`、`CollisionPair`。
+- `game.system.ui`：`UISystem`、`UIRenderer`、`UIElement`、`UILayer`、`UIInput`、`UIInputEvent`、`UIMouseType`。
+  - `game.system.ui.uis`：`UIButton`、`UIImage`、`UIText`、`UILabelButton`。
+  - `game.system.ui.font`：`Font`、`Glyph`。
+  - `game.system.ui.debug`：`DebugUI`。
+
+工具代码（`src/main/java/com/azathorpe/utils`）：
+
+- `io`：`Resources`（统一资源入口）、`TextureLoader`、`ObjectLoader`。
+- `struct.color`：`Farbe`（0-255）、`FarbeN`（归一化）、`Pal`（调色板）。
+- `struct.list`：`SkipList`、`FloatArray`、`IntArray`、`Pair`。
+
+游戏实现（`src/main/java/org/impl/azathorpe/<game>`）：
+
+- 每个游戏独立子包，如 `arkanoid`、`pong`，内部按 `scene`、`entities`、`prefab`、`utils`、`level` 组织。
+- 引擎包不得引用 `org.impl` 下的任何类；游戏实现只通过引擎公开 API 和 `com.azathorpe.utils` 编写逻辑。
+- 游戏专属资源与代码不得放回引擎包或 `com.azathorpe` 包。
+
+## 3. GameObject 与组件规范
+
+- 所有物体要么是 `GameObject` 的实例，要么继承 `GameObject`；实体类负责在构造时用 `addComponent(...)` 组装组件。
+- 行为与数据优先放进组件：
+  - `Transform`：位置、旋转、缩放；`getModel()` 生成模型矩阵。
+  - `Mesh`：VAO/VBO/顶点数等几何数据。
+  - `Material`：`Program` 与可选 `Texture`，支持纹理或纯色。
+  - `UpdateComponent`：每帧逻辑回调 `input(Game)`。
+  - `BoxCollider2D`：AABB 2D 碰撞与回调；实现 `MouseInteractive`。
+- 同一 `GameObject` 允许挂载多个同类组件；组件通过 `getComponent(Class)`（不存在抛异常）或 `getComponentSafely(Class)`（返回 `Optional`）获取。
+- 新组件应继承 `Component`，并利用 `getOwner()` 访问宿主。
+- 父子层级通过 `setParent` / `addChild` 维护；`Scene` 中的物体通常 `setParent(game)`，让 `getRoot()` 能找到 `Game` 实例。
+- 复用对象集合用 `Prefab` 组织，再通过 `Scene.addGameObject(...)` 放入场景。
+- 已知约束（待改进）：当前场景只执行每个物体第一个 `UpdateComponent`，目标规范是遍历该物体全部 `UpdateComponent`；`Transform` 暂不累加父节点变换。新增功能不要依赖这些旧限制。
+
+## 4. 场景、Game 与生命周期
+
+- 游戏入口继承 `Game` 并实现 `init()`，在 `init()` 里创建场景；由 `Game.initGame()` 完成窗口/GL/输入/UI/字体初始化并进入主循环，不要手动调用 `loop()`。
+- 场景继承 `Scene`，在 `putGameObject(Game)` 里放置物体、在 `putGameSceneUI(Game)` 里放置场景 UI。
+- 场景切换统一通过 `SceneManager`：
+  - `switchScene(scene)` 保留旧场景，新场景在帧末生效；
+  - `switchSceneAndDispose(scene)` 切换并销毁旧场景；
+  - 不要在帧中途直接替换当前场景。
+- 销毁物体使用 `Scene.disposeGameObject(...)`，在帧末统一移除；不要直接修改正在遍历的列表。
+- 相机由场景持有，每个场景显式设置投影和视图；2D 游戏使用正交投影（常用归一化可视区 `[-1,1]` 或按宽高比修正）。
+- 场景 `dispose(Game)` 要清理物体、UI、按键回调；释放 OpenGL/字体等资源由 `Game.quit()` 统一处理（现状 `dispose` 只清列表，待改进）。
+
+## 5. 渲染与资源
+
+- 场景物体渲染需同时具备 `Transform`、`Mesh`、`Material`，三者缺一不渲染。
+- 资源统一放在 `src/main/resources/` 下，代码中只使用相对 classpath 根的路径，例如：
+  - `img/brick.png`、`img/start.png`
+  - `font/advent.ttf`
+  - `VertexShader/...`、`FragmentShader/...`、`shaders/...`
+  - `img/kraken.obj`
+- 禁止写死 `/home/...` 等绝对路径；所有资源读取必须经过 `Resources`（文本/字节/流/直接缓冲区）。
+- 资源加载实现约定：
+  - 图片用 STB 内存加载（`stbi_load_from_memory`），不要依赖临时文件；
+  - 字体用 FreeType 内存加载（`FT_New_Memory_Face`），并保持字体数据引用避免被 GC；
+  - OBJ 用流解析；
+  - 着色器用 `Resources.readText`。
+- 纹理按归一化路径缓存，同一路径只上传一次；不要绕过缓存直接 `glGenTextures` 创建同类资源。
+- 着色器代码同样作为资源放在 `src/main/resources` 并走 `Resources`。
+- 颜色使用 `Farbe`（0-255）或 `FarbeN`（0-1），常用颜色取 `Pal`。
+- 引擎内部组件/材质应逐步共享 `Program`（待改进）；业务代码不要为每个实体重复手写着色器逻辑。
+- 清理资源时由所属管理器统一释放（`UIRenderer.dispose`、`Font.dispose` 等），不要重复释放被缓存的纹理。
+
+## 6. UI 规范
+
+- UI 分层：`UISystem` 管理全局层（跨场景）与场景层（随场景生命周期）；层用 `priority` 升序渲染，同优先级时场景层在下、全局层在上。
+- 命中检测必须与渲染顺序严格相反（从最上层往下找）。
+- `UIElement`：
+  - `visible`、`enabled` 控制显示与可用性；
+  - `interactive` 默认为 `false`，只有可交互控件（按钮等）才参与鼠标命中，普通图片/文字不得拦截点击；
+  - 只有可交互元素才接收 `MOUSE_DOWN` / `MOUSE_UP` / `CLICK`。
+- 点击语义：按下和抬起在同一元素上才触发 `CLICK`；`MOUSE_UP` 无论鼠标是否仍在控件上都必须派发，控件必须复位 pressed 状态。
+- 组合控件（如 `UILabelButton`）必须同步自身 bounds、重写 `hitTest` 并转发 `update` 给子控件。
+- UI 渲染通过 `UIRenderer` 提交，按提交顺序合批；纹理切换或缓冲满立即 flush；禁止使用无序 Map 打乱层级顺序。
+- UI 文本使用 `Font.drawText`：先收集全部字形并上传图集再提交 quad；字体图集单通道 `GL_RED` 纹理通过 swizzle 映射为 `(1,1,1,R)`，不要在着色器里硬编码特殊分支。
+- UI 坐标以逻辑窗口为基准；窗口尺寸变化必须通过 `Game` 的窗口尺寸回调同步 `Window.WINDOW_WIDTH/HEIGHT` 并调用 `UISystem.resize(...)`。
+- 交付前保证：文字颜色正确、不发生黑底红字；按钮在悬停/按下/移出松开后状态正确；窗口 resize 后命中与渲染一致。
+
+## 7. 输入与交互
+
+- 引擎层的 GLFW 调用集中在 `Window`、`Input`、`UISystem` 等基础设施中；游戏业务逻辑优先使用 `Input` 的回调注册、`Scene` 的按键回调或 `UpdateComponent` 中的输入读取。
+- 键盘回调用 `Input.registerKeyCallBack`（全局）或 `Scene.sceneCallBackRegister`（场景级，场景销毁时自动注销）。
+- 世界内鼠标交互使用 `BoxCollider2D` / `MouseInteractive` 或 `MousePicker`；UI 交互使用 `UIElement.handleInput`。
+- 简单原型中直接 `glfwGetKey` 轮询可以保留，但新功能应优先封装进 `Input`，避免业务层散落 GLFW 细节。
+- 不使用已废弃的 `GameInstance` 获取 `Game`，统一通过参数传递。
+
+## 8. 物理与碰撞
+
+- 2D 碰撞使用 `BoxCollider2D` 的 AABB，碰撞回调为 `onEnterCollider2D` / `onStayCollider2D` / `onExitCollider2D`。
+- 物理系统只负责检测与分发回调，碰撞响应（反弹、加速、销毁等）由具体实体/组件自行处理。
+- `isTrigger` 用于标记“只回调不阻挡”；实现碰撞逻辑时不要假设物理系统会自动解算穿透。
+- 物体数量较大的场景才考虑优化 `O(n²)` 两两检测；小球类游戏当前实现可接受。
+- 目标规范：碰撞遍历和配对顺序应确定、可复现，不依赖 `identityHashCode` 等不确定顺序（待改进）。
+- 高速物体要处理穿透风险（如球速过大时需连续碰撞或子步进，待改进）。
+
+## 9. 时间与确定性（目标规范）
+
+- 新写的运动、动画、冷却等逻辑在有时间步长可用时应使用 `deltaTime`，不要无条件假设 60 FPS；当前引擎主循环尚未提供统一 `deltaTime`（待改进，改造时保持 `UpdateComponent` 调用方式向后兼容）。
+- 模拟逻辑与渲染表现分离：逻辑层只处理状态与规则，渲染组件读取状态绘制；不要在世界更新里直接操作 OpenGL。
+- 随机性在需要可复现的游戏中应使用受控种子/确定性随机，避免在循环中直接 `new Random()` 或 `Math.random()`（现有示例中的临时写法仅用于原型，新功能按此规则执行）。
+
+## 10. 代码风格与 API 约定
+
+- Java 21，4 空格缩进，K&R 大括号；包名全小写，类名 UpperCamelCase，方法与字段 lowerCamelCase，常量 UPPER_SNAKE_CASE。
+- 注释用中文；公共引擎 API 写 Javadoc；只对不显而易见的原因写注释，不给未改动代码补注释。
+- 保持现有公开 API 风格：`Game` 生命周期、`putGameObject` / `putGameSceneUI`、`addComponent`、`getComponentSafely`、`Resources` 等命名习惯不要随意改名。
+- 错误处理：系统边界（资源加载、文件读取、着色器编译）抛出带明确信息的 `RuntimeException`；内部可信路径不加多余判空与兜底。
+- 最小改动原则：只做需求相关的修改，不顺手重构无关代码、不覆盖用户已有实现。
+- 不新增不必要的依赖和抽象；工具类/基类只在至少两处真实使用时抽取。
+- 不保留调试用的 `System.out.println`（示例中的交互反馈除外，正式逻辑避免）。
+
+## 11. 测试与验证
+
+- 每次修改后必须编译验证并运行验证，不能测试时要在回复里明确说明原因。
+- 本环境没有 `mvn` 命令时，可用 `javac` 配合 `~/.m2` 中 LWJGL 3.4.3 等依赖编译 `src/main/java` 全部源码进行验证。
+- 引擎/UI 改动优先在真实显示环境（`DISPLAY=:0`）启动窗口，用 `xdotool` 模拟输入并用 `import` 截图做像素校验；涉及资源路径时用资源冒烟测试确认 classpath 与本地回退都能读取。
+- 临时测试脚本、编译产物、截图放在 `/tmp`，不要提交到仓库；不在 `src/main/resources` 中放测试残留。
+- 验证至少覆盖：编译通过、启动无异常、改动涉及的核心交互路径（如点击、层级、resize、文字颜色、渲染顺序）。
+
+## 12. 禁止事项
+
+- 禁止在源码和配置中写死绝对路径（如 `/home/...`）。
+- 禁止引擎包依赖 `org.impl` 或具体游戏资源。
+- 禁止游戏逻辑直接操作 OpenGL 对象（VAO/VBO/Shader/Program/原始 GL 调用），除非是在扩展引擎底层组件本身。
+- 禁止在遍历 `gameObjects` / `children` 期间直接增删，必须使用延迟销毁或帧末处理。
+- 禁止破坏 UI 已有修复：层序与命中顺序不一致、无序批次打乱绘制、按钮 pressed 状态残留、文字黑底红字、resize 后坐标错位。
+- 禁止为省事绕过 `Resources`、纹理缓存、`UIRenderer` 等统一入口另起一套加载/渲染逻辑。
+- 禁止在未说明的情况下大幅重构或删除现有功能；若需要重写内部模块，先说明范围并验证。
+
+## 13. 当前待改进方向（优先级参考）
+
+1. 时间系统：主循环提供 `deltaTime`，可配合固定步长更新（保持现有 `UpdateComponent.input(Game)` 兼容）。
+2. `Scene.update` 遍历每个物体的全部 `UpdateComponent`；`Transform` 支持父子层级变换。
+3. `Program`/材质缓存，减少每个实体重复编译着色器。
+4. 碰撞顺序确定化、高速穿透处理。
+5. `MOUSE_ENTER`/`MOUSE_EXIT` 事件真正分发；UI 更新使用真实 `dt`。
+6. 字体多页图集、按脏区域增量上传；UI 裁剪/布局扩展。
+7. 资源生命周期完善：`Scene.dispose` 释放物体持有的 GPU 资源，纹理缓存统一回收策略。
+8. 补全 Arkanoid：`MapLoader`、关卡文件解析、道具效果等（在遵守上述规则前提下实现）。
