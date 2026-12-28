@@ -78,4 +78,23 @@ public class EBO {
     public int getIndexType() {
         return indexType;
     }
+
+    /**
+     * 将索引数据追加到目标数组，并加上顶点偏移（用于索引动态合批）
+     *
+     * @param dest         目标数组
+     * @param destOffset   写入起始位置
+     * @param vertexOffset 合并批次中的顶点基址
+     * @return 写入的索引数量
+     */
+    public int appendIndicesTo(int[] dest, int destOffset, int vertexOffset) {
+        if (intData != null) {
+            for (int i = 0; i < intData.length; i++)
+                dest[destOffset + i] = intData[i] + vertexOffset;
+        } else {
+            for (int i = 0; i < shortData.length; i++)
+                dest[destOffset + i] = (shortData[i] & 0xFFFF) + vertexOffset;
+        }
+        return indexCount;
+    }
 }

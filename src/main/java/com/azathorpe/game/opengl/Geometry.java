@@ -31,9 +31,11 @@ public class Geometry {
     // 实例数据缓冲（惰性创建并绑定到 VAO，随 Geometry 一起释放）
     private VBO instanceVBO;
 
-    // 可选的局部空间 2D 包围盒，用于视锥剔除
+    // 可选的局部空间 2D/3D 包围盒，用于视锥剔除
     private boolean hasBounds2D = false;
     private float boundsMinX, boundsMinY, boundsMaxX, boundsMaxY;
+    private boolean hasBounds3D = false;
+    private float boundsMinZ, boundsMaxZ;
 
     public Geometry(int vertexCount, VBO... vbos) {
         this(new VAO(), vertexCount, null, vbos);
@@ -140,6 +142,69 @@ public class Geometry {
         this.boundsMaxX = maxX;
         this.boundsMaxY = maxY;
         this.hasBounds2D = true;
+    }
+
+    /**
+     * 设置局部空间 3D AABB，用于 3D 视锥剔除
+     */
+    public void setBounds3D(float minX, float minY, float minZ,
+                            float maxX, float maxY, float maxZ) {
+        this.boundsMinX = minX;
+        this.boundsMinY = minY;
+        this.boundsMinZ = minZ;
+        this.boundsMaxX = maxX;
+        this.boundsMaxY = maxY;
+        this.boundsMaxZ = maxZ;
+        this.hasBounds3D = true;
+    }
+
+    /**
+     * 根据位置 VBO 的 CPU 数据自动计算局部空间 3D AABB
+     *
+     * @return 是否成功找到位置属性并计算包围盒
+     */
+    public boolean computeBounds3D() {
+        for (VBO vbo : vbos) {
+            float[] data = vbo.getCpuData();
+            if (data == null)
+                continue;
+            for (VertexAttribPointer vap : vbo.getVap()) {
+                if (vap.getIndex() != VertexFormat.POSITION || vap.getSize() < 3
+                        || vap.getStride() != 0 || vap.getOffset() != 0)
+                    continue;
+                int components = vap.getSize();
+                if (data.length < components)
+                    return false;
+                float minX = Float.POSITIVE_INFINITY, minY = Float.POSITIVE_INFINITY,
+                        minZ = Float.POSITIVE_INFINITY;
+                float maxX = Float.NEGATIVE_INFINITY, maxY = Float.NEGATIVE_INFINITY,
+                        maxZ = Float.NEGATIVE_INFINITY;
+                for (int i = 0; i + 2 < data.length; i += components) {
+                    float x = data[i], y = data[i + 1], z = data[i + 2];
+                    if (x < minX) minX = x;
+                    if (y < minY) minY = y;
+                    if (z < minZ) minZ = z;
+                    if (x > maxX) maxX = x;
+                    if (y > maxY) maxY = y;
+                    if (z > maxZ) maxZ = z;
+                }
+                setBounds3D(minX, minY, minZ, maxX, maxY, maxZ);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public boolean hasBounds3D() {
+        return hasBounds3D;
+    }
+
+    public float getBoundsMinZ() {
+        return boundsMinZ;
+    }
+
+    public float getBoundsMaxZ() {
+        return boundsMaxZ;
     }
 
     public boolean hasBounds2D() {

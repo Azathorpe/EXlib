@@ -1,5 +1,6 @@
 package com.azathorpe.game.manage.game;
 
+import com.azathorpe.game.gameobj.components.Camera;
 import com.azathorpe.game.gameobj.components.base.Material;
 import com.azathorpe.game.gameobj.components.base.Transform;
 import com.azathorpe.game.opengl.Geometry;
@@ -9,7 +10,9 @@ import com.azathorpe.game.opengl.VertexAttribPointer;
 import com.azathorpe.game.opengl.VertexFormat;
 import com.azathorpe.game.opengl.shader.Program;
 import com.azathorpe.game.opengl.shader.Texture;
+import com.azathorpe.game.system.CameraSystem;
 import com.azathorpe.utils.struct.color.Farbe;
+import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
@@ -46,13 +49,30 @@ class RenderQueue {
             .thenComparingInt(item -> textureId(item.texture))
             .thenComparing(item -> item.batchKey);
 
+    private static final Comparator<RenderItem> ITEM_ORDER = (a, b) -> {
+        // 非透明物体先绘制，透明物体按距离由远到近绘制
+        if (a.transparent != b.transparent)
+            return a.transparent ? 1 : -1;
+        if (a.transparent) {
+            int distanceOrder = Float.compare(b.depthSquared, a.depthSquared);
+            if (distanceOrder != 0)
+                return distanceOrder;
+        }
+        return SORT_ORDER.compare(a, b);
+    };
+
     private final List<RenderItem> items = new ArrayList<>();
     private final Deque<RenderItem> pool = new ArrayDeque<>();
     private final Vector4f tempCorner = new Vector4f();
     private final Vector3f tempPosition = new Vector3f();
+    private final Vector3f tempCameraPosition = new Vector3f();
+    private final Matrix3f tempNormalMatrix = new Matrix3f();
+    private final Vector3f tempNormal = new Vector3f();
     private final Map<String, DynamicBatchBuffers> dynamicBatches = new HashMap<>();
 
     private Matrix4f viewProjection;
+    private CameraSystem cameraSystem;
+    private Camera camera;
     private float[] instanceData = new float[VertexFormat.INSTANCE_FLOATS * 64];
 
     // 单次 flush 内的 GL 状态缓存
@@ -62,6 +82,7 @@ class RenderQueue {
     private int lastColorR = Integer.MIN_VALUE;
     private int lastColorG = Integer.MIN_VALUE;
     private int lastColorB = Integer.MIN_VALUE;
+    private float lastOpacity = Float.NaN;
 
     /**
      * 开始一帧收集
@@ -69,10 +90,23 @@ class RenderQueue {
      * @param viewProjection 整个场景共用的 view-projection 矩阵
      */
     void begin(Matrix4f viewProjection) {
+        begin(viewProjection, null, null);
+    }
+
+    /**
+     * 开始一帧收集，并传入当前渲染使用的摄像机用于 3D 剔除与透明排序
+     */
+    void begin(Matrix4f viewProjection, CameraSystem cameraSystem, Camera camera) {
         for (RenderItem item : items)
             pool.push(item);
         items.clear();
         this.viewProjection = viewProjection;
+        this.cameraSystem = cameraSystem;
+        this.camera = camera;
+        if (cameraSystem != null && camera != null)
+            cameraSystem.getCameraPosition(camera, tempCameraPosition);
+        else
+            tempCameraPosition.set(0f, 0f, 0f);
     }
 
     /**
@@ -82,7 +116,12 @@ class RenderQueue {
         RenderItem item = pool.isEmpty() ? new RenderItem() : pool.pop();
         transform.getModel(item.model);
 
-        if (geometry.hasBounds2D() && isCulled(item.model, geometry)) {
+        if (geometry.hasBounds3D()) {
+            if (isCulled3D(item.model, geometry)) {
+                pool.push(item);
+                return;
+            }
+        } else if (geometry.hasBounds2D() && isCulled(item.model, geometry)) {
             pool.push(item);
             return;
         }
@@ -91,6 +130,10 @@ class RenderQueue {
         item.program = material.getProgram();
         item.texture = material.getTexture();
         item.color = material.getDefaultFarbe();
+        item.transparent = material.isTransparent();
+        item.opacity = material.getOpacity();
+        item.model.getTranslation(tempPosition);
+        item.depthSquared = tempPosition.distanceSquared(tempCameraPosition);
         items.add(item);
     }
 
@@ -102,7 +145,7 @@ class RenderQueue {
             return;
 
         prepareBatchKeys();
-        items.sort(SORT_ORDER);
+        items.sort(ITEM_ORDER);
 
         boundProgram = -1;
         boundTexture = -1;
@@ -110,16 +153,42 @@ class RenderQueue {
         lastColorR = Integer.MIN_VALUE;
         lastColorG = Integer.MIN_VALUE;
         lastColorB = Integer.MIN_VALUE;
+        lastOpacity = Float.NaN;
 
-        int i = 0;
         int size = items.size();
-        while (i < size) {
+        int opaqueEnd = 0;
+        while (opaqueEnd < size && !items.get(opaqueEnd).transparent)
+            opaqueEnd++;
+
+        // 非透明物体：关闭混合、允许写深度
+        glDisable(GL_BLEND);
+        glDepthMask(true);
+        drawStateBlocks(0, opaqueEnd);
+
+        // 透明物体：开启混合、关闭深度写入，按距离由远到近逐个绘制
+        if (opaqueEnd < size) {
+            glEnable(GL_BLEND);
+            glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+            glDepthMask(false);
+            for (int i = opaqueEnd; i < size; i++)
+                drawItem(items.get(i));
+            glDisable(GL_BLEND);
+            glDepthMask(true);
+        }
+    }
+
+    /**
+     * 按 Program + Texture 状态块绘制指定范围的非透明物体
+     */
+    private void drawStateBlocks(int start, int end) {
+        int i = start;
+        while (i < end) {
             RenderItem first = items.get(i);
             int programId = first.program.getProgramId();
             int textureId = textureId(first.texture);
 
             int blockEnd = i + 1;
-            while (blockEnd < size) {
+            while (blockEnd < end) {
                 RenderItem next = items.get(blockEnd);
                 if (next.program.getProgramId() != programId
                         || textureId(next.texture) != textureId)
@@ -154,6 +223,11 @@ class RenderQueue {
      */
     private void prepareBatchKeys() {
         for (RenderItem item : items) {
+            if (item.transparent) {
+                item.batchable = false;
+                item.batchKey = "g:" + item.geometry.getVaoId();
+                continue;
+            }
             if (item.program.getInstancedVariant() != null) {
                 item.batchable = false;
                 item.batchKey = "g:" + item.geometry.getVaoId();
@@ -185,7 +259,7 @@ class RenderQueue {
             return false;
 
         Geometry geometry = item.geometry;
-        if (geometry.getEbo() != null || geometry.getVbos().isEmpty())
+        if (geometry.getVbos().isEmpty())
             return false;
 
         boolean hasPosition = false;
@@ -215,6 +289,9 @@ class RenderQueue {
             VertexAttribPointer vap = vbo.getVap().get(0);
             sb.append('|').append(vap.getIndex()).append(',').append(vap.getSize());
         }
+        // 索引与非索引几何体使用独立的动态缓冲
+        if (geometry.getEbo() != null)
+            sb.append("|idx");
         return sb.toString();
     }
 
@@ -266,6 +343,63 @@ class RenderQueue {
     /**
      * 判断局部 2D 包围盒是否完全位于裁剪空间外
      */
+    /**
+     * 判断局部 3D AABB 是否完全位于视锥外；优先使用 CameraSystem 缓存视锥平面
+     */
+    private boolean isCulled3D(Matrix4f model, Geometry geometry) {
+        float minX = geometry.getBoundsMinX();
+        float minY = geometry.getBoundsMinY();
+        float minZ = geometry.getBoundsMinZ();
+        float maxX = geometry.getBoundsMaxX();
+        float maxY = geometry.getBoundsMaxY();
+        float maxZ = geometry.getBoundsMaxZ();
+
+        if (cameraSystem != null && camera != null) {
+            float worldMinX = Float.POSITIVE_INFINITY, worldMinY = Float.POSITIVE_INFINITY,
+                    worldMinZ = Float.POSITIVE_INFINITY;
+            float worldMaxX = Float.NEGATIVE_INFINITY, worldMaxY = Float.NEGATIVE_INFINITY,
+                    worldMaxZ = Float.NEGATIVE_INFINITY;
+            for (int i = 0; i < 8; i++) {
+                float x = (i & 1) == 0 ? minX : maxX;
+                float y = (i & 2) == 0 ? minY : maxY;
+                float z = (i & 4) == 0 ? minZ : maxZ;
+                tempCorner.set(x, y, z, 1f);
+                model.transform(tempCorner);
+                if (tempCorner.x < worldMinX) worldMinX = tempCorner.x;
+                if (tempCorner.y < worldMinY) worldMinY = tempCorner.y;
+                if (tempCorner.z < worldMinZ) worldMinZ = tempCorner.z;
+                if (tempCorner.x > worldMaxX) worldMaxX = tempCorner.x;
+                if (tempCorner.y > worldMaxY) worldMaxY = tempCorner.y;
+                if (tempCorner.z > worldMaxZ) worldMaxZ = tempCorner.z;
+            }
+            return !cameraSystem.isBoxVisible(camera,
+                    worldMinX, worldMinY, worldMinZ, worldMaxX, worldMaxY, worldMaxZ);
+        }
+
+        boolean outsideLeft = true, outsideRight = true;
+        boolean outsideBottom = true, outsideTop = true;
+        boolean outsideNear = true, outsideFar = true;
+        for (int i = 0; i < 8; i++) {
+            float x = (i & 1) == 0 ? minX : maxX;
+            float y = (i & 2) == 0 ? minY : maxY;
+            float z = (i & 4) == 0 ? minZ : maxZ;
+            tempCorner.set(x, y, z, 1f);
+            model.transform(tempCorner);
+            viewProjection.transform(tempCorner);
+            float w = tempCorner.w;
+            if (w <= 0.00001f)
+                return false;
+            if (tempCorner.x >= -w) outsideLeft = false;
+            if (tempCorner.x <= w) outsideRight = false;
+            if (tempCorner.y >= -w) outsideBottom = false;
+            if (tempCorner.y <= w) outsideTop = false;
+            if (tempCorner.z >= -w) outsideNear = false;
+            if (tempCorner.z <= w) outsideFar = false;
+        }
+        return outsideLeft || outsideRight || outsideBottom
+                || outsideTop || outsideNear || outsideFar;
+    }
+
     private boolean isCulled(Matrix4f model, Geometry geometry) {
         float minX = geometry.getBoundsMinX();
         float minY = geometry.getBoundsMinY();
@@ -299,20 +433,26 @@ class RenderQueue {
     private void drawItem(RenderItem item) {
         Program program = item.program;
         bindProgram(program);
-        applyMaterial(program, item.texture, item.color);
+        applyMaterial(program, item.texture, item.color, item.opacity);
 
         item.mvp.set(viewProjection).mul(item.model);
         uploadMatrix(program.getUniformLocation("MVP"), item.mvp);
         uploadMatrix(program.getUniformLocation("MODEL"), item.model);
+        int normalLoc = program.getUniformLocation("NORMAL_MATRIX");
+        if (normalLoc >= 0) {
+            tempNormalMatrix.set(item.model).invert().transpose();
+            uploadMatrix3(normalLoc, tempNormalMatrix);
+        }
 
         item.geometry.draw();
     }
 
     private void drawInstancedGroup(int start, int count, Geometry geometry,
                                     Program instancedProgram, Texture texture) {
+        RenderItem first = items.get(start);
         if (bindProgram(instancedProgram))
             uploadMatrix(instancedProgram.getUniformLocation("MVP"), viewProjection);
-        applyMaterial(instancedProgram, texture, items.get(start).color);
+        applyMaterial(instancedProgram, texture, first.color, first.opacity);
 
         int floatsNeeded = count * VertexFormat.INSTANCE_FLOATS;
         if (instanceData.length < floatsNeeded)
@@ -346,12 +486,16 @@ class RenderQueue {
 
         Program program = first.program;
         bindProgram(program);
-        applyMaterial(program, first.texture, first.color);
+        applyMaterial(program, first.texture, first.color, first.opacity);
         uploadMatrix(program.getUniformLocation("MVP"), viewProjection);
 
         int totalVertices = 0;
-        for (int k = 0; k < count; k++)
-            totalVertices += items.get(start + k).geometry.getVertexCount();
+        int totalIndices = 0;
+        for (int k = 0; k < count; k++) {
+            Geometry geometry = items.get(start + k).geometry;
+            totalVertices += geometry.getVertexCount();
+            totalIndices += geometry.getIndexCount();
+        }
         if (totalVertices == 0)
             return;
 
@@ -359,6 +503,8 @@ class RenderQueue {
             VertexAttribPointer vap = batch.vaps.get(stream);
             int components = vap.getSize();
             boolean isPosition = vap.getIndex() == VertexFormat.POSITION;
+            boolean isDirection = vap.getIndex() == VertexFormat.NORMAL
+                    || vap.getIndex() == VertexFormat.TANGENT;
             float[] out = batch.getStreamData(stream, totalVertices * components);
             int offset = 0;
 
@@ -379,6 +525,22 @@ class RenderQueue {
                             out[offset + 2] = tempPosition.z;
                         offset += components;
                     }
+                } else if (isDirection) {
+                    // 法线/切线使用模型矩阵的逆转置变换
+                    tempNormalMatrix.set(item.model).invert().transpose();
+                    for (int v = 0; v < vertexCount; v++) {
+                        int srcOffset = v * components;
+                        tempNormal.set(src[srcOffset], src[srcOffset + 1],
+                                components > 2 ? src[srcOffset + 2] : 0f);
+                        tempNormalMatrix.transform(tempNormal);
+                        if (tempNormal.lengthSquared() > 1e-12f)
+                            tempNormal.normalize();
+                        out[offset] = tempNormal.x;
+                        out[offset + 1] = tempNormal.y;
+                        if (components > 2)
+                            out[offset + 2] = tempNormal.z;
+                        offset += components;
+                    }
                 } else {
                     int floats = vertexCount * components;
                     System.arraycopy(src, 0, out, offset, floats);
@@ -389,7 +551,22 @@ class RenderQueue {
         }
 
         batch.vao.bindVAO();
-        glDrawArrays(firstGeometry.getPrimitive(), 0, totalVertices);
+        if (batch.indexed) {
+            int[] indices = batch.getIndexData(totalIndices);
+            int indexOffset = 0;
+            int vertexOffset = 0;
+            for (int k = 0; k < count; k++) {
+                Geometry geometry = items.get(start + k).geometry;
+                indexOffset += geometry.getEbo().appendIndicesTo(indices, indexOffset, vertexOffset);
+                vertexOffset += geometry.getVertexCount();
+            }
+            org.lwjgl.opengl.GL15C.glBindBuffer(org.lwjgl.opengl.GL15C.GL_ELEMENT_ARRAY_BUFFER, batch.eboId);
+            org.lwjgl.opengl.GL15C.glBufferData(org.lwjgl.opengl.GL15C.GL_ELEMENT_ARRAY_BUFFER,
+                    indices, GL_DYNAMIC_DRAW);
+            glDrawElements(firstGeometry.getPrimitive(), totalIndices, GL_UNSIGNED_INT, 0L);
+        } else {
+            glDrawArrays(firstGeometry.getPrimitive(), 0, totalVertices);
+        }
         batch.vao.unbindVAO();
     }
 
@@ -406,6 +583,13 @@ class RenderQueue {
             dynamicVBO.unbindVBO();
             batch.vbos.add(dynamicVBO);
             batch.vaps.add(vap);
+        }
+        if (geometry.getEbo() != null) {
+            batch.indexed = true;
+            batch.eboId = org.lwjgl.opengl.GL15C.glGenBuffers();
+            org.lwjgl.opengl.GL15C.glBindBuffer(org.lwjgl.opengl.GL15C.GL_ELEMENT_ARRAY_BUFFER, batch.eboId);
+            org.lwjgl.opengl.GL15C.glBufferData(org.lwjgl.opengl.GL15C.GL_ELEMENT_ARRAY_BUFFER,
+                    new int[]{0, 0, 0}, GL_DYNAMIC_DRAW);
         }
         batch.vao.unbindVAO();
         return batch;
@@ -427,6 +611,7 @@ class RenderQueue {
         lastColorR = Integer.MIN_VALUE;
         lastColorG = Integer.MIN_VALUE;
         lastColorB = Integer.MIN_VALUE;
+        lastOpacity = Float.NaN;
 
         int lightDirLoc = program.getUniformLocation("uLightDir");
         if (lightDirLoc >= 0)
@@ -443,7 +628,12 @@ class RenderQueue {
     /**
      * 应用材质状态（纹理/颜色），相同状态不重复设置
      */
-    private void applyMaterial(Program program, Texture texture, Farbe color) {
+    private void applyMaterial(Program program, Texture texture, Farbe color, float opacity) {
+        int opacityLoc = program.getUniformLocation("opacity");
+        if (opacityLoc >= 0 && (Float.isNaN(lastOpacity) || Math.abs(opacity - lastOpacity) > 1e-4f)) {
+            glUniform1f(opacityLoc, opacity);
+            lastOpacity = opacity;
+        }
         if (texture != null) {
             int textureId = texture.getTextureId();
             if (textureId != boundTexture) {
@@ -467,7 +657,7 @@ class RenderQueue {
             if (color.r != lastColorR || color.g != lastColorG || color.b != lastColorB) {
                 int loc = program.getUniformLocation("baseColor");
                 if (loc >= 0)
-                    glUniform3f(loc, color.r, color.g, color.b);
+                    glUniform3f(loc, color.r / 255f, color.g / 255f, color.b / 255f);
                 lastColorR = color.r;
                 lastColorG = color.g;
                 lastColorB = color.b;
@@ -485,6 +675,16 @@ class RenderQueue {
         }
     }
 
+    private void uploadMatrix3(int location, Matrix3f matrix) {
+        if (location < 0)
+            return;
+        try (MemoryStack stack = MemoryStack.stackPush()) {
+            FloatBuffer buffer = stack.mallocFloat(9);
+            matrix.get(buffer);
+            glUniformMatrix3fv(location, false, buffer);
+        }
+    }
+
     private static int textureId(Texture texture) {
         return texture == null ? 0 : texture.getTextureId();
     }
@@ -496,7 +696,10 @@ class RenderQueue {
         final VAO vao = new VAO();
         final List<VBO> vbos = new ArrayList<>();
         final List<VertexAttribPointer> vaps = new ArrayList<>();
+        boolean indexed;
+        int eboId;
         private float[][] streamData;
+        private int[] indexData;
 
         float[] getStreamData(int stream, int needed) {
             if (streamData == null)
@@ -506,9 +709,17 @@ class RenderQueue {
             return streamData[stream];
         }
 
+        int[] getIndexData(int needed) {
+            if (indexData == null || indexData.length < needed)
+                indexData = new int[needed];
+            return indexData;
+        }
+
         void dispose() {
             for (VBO vbo : vbos)
                 vbo.deleteVBO();
+            if (eboId != 0)
+                org.lwjgl.opengl.GL15C.glDeleteBuffers(eboId);
             vao.deleteVAO();
         }
     }

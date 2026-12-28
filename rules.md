@@ -71,9 +71,11 @@
 ## 5. 渲染与资源
 
 - 场景物体渲染需同时具备 `Transform`、`Mesh`、`Material`，三者缺一不渲染。
-- 场景渲染统一走 `RenderQueue`：按 Program → Texture → 合批键排序绘制，缓存 GL 状态，支持 2D 包围盒视锥剔除；不要绕过队列直接提交绘制。
-- 共享几何体通过 `GeometryCache` / `MeshFactory` 获取，顶点属性统一使用 `VertexFormat` 约定（location 0 位置、1 UV/顶点色、2 法线；实例属性 2-6）。
-- 绘制路径：普通索引绘制、GPU 实例化（Program 通过 `ProgramCache.registerInstancedVariant` 注册变体，按 Geometry+Program+Texture 分组）、动态合批（无 EBO/无 `MODEL` uniform、同一顶点布局的物体合并到动态 VBO）。
+- 场景渲染统一走 `RenderQueue`：按 Program → Texture → 合批键排序绘制，缓存 GL 状态；非透明物体先绘制，透明物体（`Material.setTransparent(true)` + `setOpacity(...)`）开启混合、关闭深度写入并按与摄像机距离由远到近逐个绘制；不要绕过队列直接提交绘制。
+- 剔除支持局部 2D 包围盒与 3D AABB：`Geometry.setBounds3D(...)` 或 `Geometry.computeBounds3D()`（OBJ 加载时自动计算，`MeshFactory.cube/circle/quad` 已带 bounds）；3D 物体优先使用 `CameraSystem` 缓存的视锥平面判断可见性，没有摄像机上下文时回退到裁剪空间 8 角测试。
+- 共享几何体通过 `GeometryCache` / `MeshFactory` 获取（内置 `quad`、`circle`、`cube`），顶点属性统一使用 `VertexFormat` 约定（location 0 位置、1 UV/顶点色、2 法线、3 切线；实例属性 2-6）。
+- 绘制路径：普通索引绘制、GPU 实例化（Program 通过 `ProgramCache.registerInstancedVariant` 注册变体，按 Geometry+Program+Texture 分组）、动态合批（无 `MODEL` uniform、同一顶点布局的物体合并到动态 VBO；支持索引几何体，合并索引时自动加顶点基址；法线/切线使用模型矩阵逆转置变换；非透明物体才合批）。单个物体绘制会上传 `NORMAL_MATRIX`（mat3，逆转置）供法线/切空间着色器使用。
+- `Farbe` 是 0-255 整数色，上传给 `baseColor` 前必须除以 255 归一化到 0-1。
 - 摄像机使用独立系统：场景中的摄像机必须是挂载了 `Camera` 组件（同时有 `Transform`）的 `GameObject`，通过 `Scene.getCameraSystem()` 查询与转换坐标；不要绕过系统直接保存或修改 view/projection 矩阵。
 - `Camera` 组件只保存配置与优先级，姿态由所属物体的 `Transform`（含父子层级后的世界变换）驱动：2D 正交使用世界位置的 x/y、世界旋转 z 与 `Camera.zoom`；3D 透视默认使用世界位置 + 世界旋转，也可用 `Camera.lookAt(...)` 覆盖朝向。
 - `CameraSystem.update(scene)` 在 `Scene.update` 的逻辑/物理更新之后、渲染之前调用；自动正交（`setOrthographicSize`）与自动透视（`setPerspective`）按当前视口自动计算宽高比，固定正交使用 `setOrthographicBounds`。
@@ -179,10 +181,6 @@
 
 ## 13. 当前待改进方向（优先级参考）
 
-1. `Scene.update` 遍历每个物体的全部 `UpdateComponent`；增加 `CameraFollow` 等基于 `Transform` 层级的摄像机跟随/平滑/死区/震动组件。
-2. 物理系统高级扩展：实体位置分离/刚体组件、质量与冲量解算、碰撞层管理辅助 API 等按需扩展（确定性顺序、Swept AABB 防穿透、层/掩码过滤与 Sweep-and-Prune Broadphase 已完成）。
-3. 音频系统体验优化：事件音效接入与场景音效管理、`AudioSource` 组件、3D 定位音源与监听器同步、音量设置持久化与热重载（BGM 流式播放已完成）。
-4. 渲染能力扩展：为 3D 几何体自动计算 AABB 并接入剔除；动态合批扩展索引合批、法线/切空间变换与更多内置几何体；透明物体排序与混合状态管理。
-5. 输入与 UI 完善：`MOUSE_ENTER`/`MOUSE_EXIT` 事件真正分发；UI 字体多页图集、按脏区域增量上传、裁剪与布局扩展。
-6. 自动化测试：将 CameraSystem 数学、音频解码、RenderQueue 排序/合批、PhysicsSystem 碰撞、时间步长/Transform 矩阵等已有验证整理为正式测试。
-7. 补全 Arkanoid：`MapLoader`、关卡文件解析、道具效果等（在遵守上述规则前提下实现）。
+1. 输入与 UI 完善：`MOUSE_ENTER`/`MOUSE_EXIT` 事件真正分发；UI 字体多页图集、按脏区域增量上传、裁剪与布局扩展。
+2. 自动化测试：将 CameraSystem 数学、音频解码、RenderQueue 排序/合批、PhysicsSystem 碰撞、时间步长/Transform 矩阵等已有验证整理为正式测试。
+3. 补全 Arkanoid：`MapLoader`、关卡文件解析、道具效果等（在遵守上述规则前提下实现）。

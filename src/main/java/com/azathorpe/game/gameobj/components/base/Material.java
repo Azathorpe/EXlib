@@ -21,6 +21,10 @@ public class Material extends Component {
 
     Farbe defaultFarbe = Pal.WHITE;
 
+    // 透明渲染控制：透明物体在非透明物体之后按距离由远到近绘制
+    boolean transparent = false;
+    float opacity = 1f;
+
     public Material() {
     }
 
@@ -40,6 +44,9 @@ public class Material extends Component {
 
     public void useMaterial() {
         glUseProgram(getProgram().getProgramId());
+        int opacityLoc = program.getUniformLocation("opacity");
+        if (opacityLoc >= 0)
+            glUniform1f(opacityLoc, opacity);
         if (texture != null) {
             glActiveTexture(GL_TEXTURE0);
             glBindTexture(GL_TEXTURE_2D, texture.getTextureId());
@@ -47,7 +54,8 @@ public class Material extends Component {
             glUniform1i(program.getUniformLocation("useTexture"), 1);
         } else {
             glUniform1i(program.getUniformLocation("useTexture"), 0);
-            glUniform3f(program.getUniformLocation("baseColor"), defaultFarbe.r, defaultFarbe.g, defaultFarbe.b);
+            glUniform3f(program.getUniformLocation("baseColor"),
+                    defaultFarbe.r / 255f, defaultFarbe.g / 255f, defaultFarbe.b / 255f);
         }
     }
 
@@ -69,5 +77,23 @@ public class Material extends Component {
 
     public Farbe getDefaultFarbe() {
         return defaultFarbe;
+    }
+
+    public boolean isTransparent() {
+        return transparent;
+    }
+
+    public Material setTransparent(boolean transparent) {
+        this.transparent = transparent;
+        return this;
+    }
+
+    public float getOpacity() {
+        return opacity;
+    }
+
+    public Material setOpacity(float opacity) {
+        this.opacity = Math.max(0f, Math.min(1f, opacity));
+        return this;
     }
 }

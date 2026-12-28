@@ -261,6 +261,16 @@ public class CameraSystem {
     }
 
     /**
+     * 读取指定摄像机的世界坐标
+     */
+    public Vector3f getCameraPosition(Camera camera, Vector3f dest) {
+        CameraState state = camera != null ? cameraStates.get(camera) : null;
+        if (state == null)
+            return dest.set(0f, 0f, 0f);
+        return dest.set(state.worldPosition);
+    }
+
+    /**
      * 当前所有启用的摄像机（按优先级从高到低）
      */
     public List<Camera> getActiveCameras() {

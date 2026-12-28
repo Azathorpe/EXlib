@@ -2,11 +2,13 @@
 
 in vec2 UV;
 in vec3 vBaseColor;
-out vec3 color;
+out vec4 color;
 
 uniform bool useTexture;
 uniform sampler2D uTexture;
+uniform float opacity;
 
 void main() {
-    color = useTexture ? texture(uTexture, UV).rgb : vBaseColor;
+    vec4 tex = useTexture ? texture(uTexture, UV) : vec4(vBaseColor, 1.0);
+    color = vec4(tex.rgb, tex.a * opacity);
 }

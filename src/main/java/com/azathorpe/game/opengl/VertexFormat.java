@@ -13,6 +13,7 @@ public final class VertexFormat {
     public static final int POSITION = 0;
     public static final int TEXCOORD = 1;
     public static final int NORMAL = 2;
+    public static final int TANGENT = 3;
 
     public static final int INSTANCE_MODEL = 2;
     public static final int INSTANCE_COLOR = 6;
@@ -32,6 +33,10 @@ public final class VertexFormat {
 
     public static VertexAttribPointer normal3() {
         return new VertexAttribPointer(NORMAL, 3, GL_FLOAT, false, 0, 0);
+    }
+
+    public static VertexAttribPointer tangent3() {
+        return new VertexAttribPointer(TANGENT, 3, GL_FLOAT, false, 0, 0);
     }
 
     /**

@@ -104,7 +104,7 @@ public class Scene {
             cameraSystem.getViewProjection(camera, frameViewProjection);
             int renderMask = camera.getRenderMask();
 
-            renderQueue.begin(frameViewProjection);
+            renderQueue.begin(frameViewProjection, cameraSystem, camera);
             for (GameObject gameObject : gameObjects) {
                 if ((gameObject.renderLayer & renderMask) == 0)
                     continue;

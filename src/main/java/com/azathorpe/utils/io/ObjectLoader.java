@@ -214,13 +214,15 @@ public class ObjectLoader {
     public static GameObject loadGameObject(String path, String texturePath, String vertexShaderPath, String fragmentShaderPath) {
         Geometry geometry = GeometryCache.getOrCreate("obj:" + Resources.normalize(path), () -> {
             ObjModel objModel = loadObject(path);
-            return new Geometry(objModel.getVertexCount(),
+            Geometry geo = new Geometry(objModel.getVertexCount(),
                     new VBO(GL_ARRAY_BUFFER, objModel.getVerticesArray(), GL_STATIC_DRAW,
                             VertexFormat.position3()),
                     new VBO(GL_ARRAY_BUFFER, objModel.getUvsArray(), GL_STATIC_DRAW,
                             VertexFormat.texCoord2()),
                     new VBO(GL_ARRAY_BUFFER, objModel.getNormalsArray(), GL_STATIC_DRAW,
                             VertexFormat.normal3()));
+            geo.computeBounds3D();
+            return geo;
         });
 
         GameObject gameObject = new GameObject();

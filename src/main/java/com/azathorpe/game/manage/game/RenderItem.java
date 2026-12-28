@@ -17,6 +17,10 @@ class RenderItem {
     Program program;
     Texture texture;
     Farbe color;
+    boolean transparent;
+    float opacity = 1f;
+    // 透明物体按与摄像机距离平方从远到近排序
+    float depthSquared;
 
     // 动态合批相关（每帧排序前计算）
     boolean batchable;
