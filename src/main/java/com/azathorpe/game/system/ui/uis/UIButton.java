@@ -3,7 +3,6 @@ package com.azathorpe.game.system.ui.uis;
 import com.azathorpe.game.opengl.shader.Texture;
 import com.azathorpe.game.system.ui.*;
 import com.azathorpe.utils.struct.color.FarbeN;
-import org.joml.Vector4f;
 
 public class UIButton extends UIElement {
     private Texture normal, hover, pressed;
@@ -16,6 +15,10 @@ public class UIButton extends UIElement {
     private FarbeN normalColor = new FarbeN(0.2f, 0.6f, 1.0f, 1.0f);
     private FarbeN hoverColor = new FarbeN(0.3f, 0.7f, 1.0f, 1.0f);
     private FarbeN pressedColor = new FarbeN(0.1f, 0.4f, 0.8f, 1.0f);
+
+    {
+        interactive = true;
+    }
 
     public UIButton(float x, float y, float w, float h, Texture normal) {
         super(x, y, w, h);
@@ -44,11 +47,14 @@ public class UIButton extends UIElement {
 
     @Override
     public void update(float dt, UIInput input) {
-        boolean h = hitTest(input.mouseX, input.mouseY);
-        if (h != isHovered) {
-            isHovered = h;
-            if (current != null) current = h ? (isPressed ? pressed : hover) : normal;
-        }
+        isHovered = hitTest(input.mouseX, input.mouseY);
+        updateTexture();
+    }
+
+    private void updateTexture() {
+        if (normal == null) return;   // 纯色按钮在 render 里按状态取色
+        Texture t = isPressed ? pressed : (isHovered ? hover : normal);
+        current = t != null ? t : normal;
     }
 
     @Override
@@ -57,7 +63,6 @@ public class UIButton extends UIElement {
         if (current != null) {
             r.drawQuad(current, x, y, width, height, 0, 0, 1, 1, tint);
         } else {
-            // 纯色：用一个 1x1 白色纹理或让 renderer 支持纯色
             r.drawColorQuad(x, y, width, height,
                     isPressed ? pressedColor : (isHovered ? hoverColor : normalColor));
         }
@@ -65,16 +70,22 @@ public class UIButton extends UIElement {
 
     @Override
     public boolean handleInput(UIInputEvent event, UIMouseType mouseType, float px, float py) {
+        // 松开：无论鼠标是否仍在按钮上，都必须复位 pressed 状态
+        if (event == UIInputEvent.MOUSE_UP) {
+            if (!isPressed) return false;
+            isPressed = false;
+            isHovered = enabled && hitTest(px, py);
+            updateTexture();
+            return true;
+        }
+
         if (!enabled || !hitTest(px, py)) return false;
+
         switch (event) {
             case MOUSE_DOWN -> {
                 isPressed = true;
-                if (current != null) current = pressed;
-                return true;
-            }
-            case MOUSE_UP -> {
-                isPressed = false;
-                if (current != null) current = isHovered ? hover : normal;
+                isHovered = true;
+                updateTexture();
                 return true;
             }
             case CLICK -> {

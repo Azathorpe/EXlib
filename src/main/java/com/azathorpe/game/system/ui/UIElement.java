@@ -4,6 +4,10 @@ public abstract class UIElement {
     protected float x, y, width, height;
     protected boolean visible = true;
     protected boolean enabled = true;
+    /**
+     * 是否参与鼠标命中（默认可视元素不拦截点击，交互控件需设为 true）
+     */
+    protected boolean interactive = false;
 
     public UIElement() {
     }
@@ -89,5 +93,13 @@ public abstract class UIElement {
 
     public void setEnabled(boolean enabled) {
         this.enabled = enabled;
+    }
+
+    public boolean isInteractive() {
+        return interactive;
+    }
+
+    public void setInteractive(boolean interactive) {
+        this.interactive = interactive;
     }
 }

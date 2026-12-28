@@ -12,6 +12,11 @@ import java.util.HashMap;
 import java.util.Map;
 
 import static org.lwjgl.opengl.GL11.*;
+import static org.lwjgl.opengl.GL12C.GL_CLAMP_TO_EDGE;
+import static org.lwjgl.opengl.GL33C.GL_TEXTURE_SWIZZLE_A;
+import static org.lwjgl.opengl.GL33C.GL_TEXTURE_SWIZZLE_B;
+import static org.lwjgl.opengl.GL33C.GL_TEXTURE_SWIZZLE_G;
+import static org.lwjgl.opengl.GL33C.GL_TEXTURE_SWIZZLE_R;
 import static org.lwjgl.util.freetype.FreeType.*;
 
 public class Font {
@@ -116,8 +121,14 @@ public class Font {
             glBindTexture(GL_TEXTURE_2D, atlasTex);
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+            // 单通道字形图集：采样时映射为 (1,1,1,R)，
+            // 使 UI 着色器 texture(uTexture, vUV) * vColor 得到正确的文字颜色与 alpha 覆盖率
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_R, GL_ONE);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_G, GL_ONE);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_B, GL_ONE);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_A, GL_RED);
             glTexImage2D(GL_TEXTURE_2D, 0, GL_RED,
                     ATLAS_SIZE, ATLAS_SIZE, 0, GL_RED, GL_UNSIGNED_BYTE, atlasBuffer);
         } else {
@@ -130,6 +141,10 @@ public class Font {
 
     /** 用 UIRenderer 画一段文字，返回总宽度 */
     public float drawText(UIRenderer r, String text, float x, float y, FarbeN color) {
+        // 先把本次要用的字形全部装入图集，再统一上传，避免新字形晚一帧显示
+        for (char c : text.toCharArray()) {
+            if (c != '\n') getGlyph(c);
+        }
         updateAtlas();
         if (atlasTex == 0) return 0;
 

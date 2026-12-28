@@ -60,10 +60,17 @@ public abstract class Game extends GameObject implements IGame {
             glViewport(0, 0, width, height);
         });
 
+        // 窗口尺寸变化时同步逻辑尺寸并更新 UI 投影
+        glfwSetWindowSizeCallback(getWindowHandle(), (win, width, height) -> {
+            window.WINDOW_WIDTH = width;
+            window.WINDOW_HEIGHT = height;
+            uiSystem.resize(width, height);
+        });
+
         // 初始化input
         input.init(window, () -> this);
         // 初始化uiSystem
-        uiSystem.init(window, sceneManager, input);
+        uiSystem.init(window, input);
         debugUI = new DebugUI();
         debugUI.init(getWindowHandle());
         // 注册字体
@@ -134,6 +141,9 @@ public abstract class Game extends GameObject implements IGame {
 
     @Override
     public void quit() {
+        if (font != null) font.dispose();
+        uiSystem.dispose();
+        if (debugUI != null) debugUI.dispose();
         window.quit();
     }
 

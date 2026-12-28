@@ -58,7 +58,7 @@ public class UILayer implements Comparable<UILayer> {
     public UIElement findHit(float x, float y) {
         for (int i = children.size() - 1; i >= 0; i--) {
             UIElement e = children.get(i);
-            if (e.hitTest(x, y)) return e;
+            if (e.isInteractive() && e.hitTest(x, y)) return e;
         }
         return null;
     }
