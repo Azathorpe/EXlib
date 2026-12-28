@@ -29,11 +29,8 @@ public class MenuScene extends Scene {
         menu.add(new UIButton((float) width / 2 - 200, (float) height / 3 - 100, 400, 200, new Texture("img/start.png")) {{
             setOnClick(() -> {
                 game.getAudioSystem().playSound("sounds/huh.mp3", 0.7f, 1f);
-                // GOTO GAME
+                // GOTO GAME（旧场景由 SceneManager 自动释放）
                 game.getSceneManager().switchScene(new GameScene(game));
-
-                // 销毁
-                dispose(game);
             });
         }});
 

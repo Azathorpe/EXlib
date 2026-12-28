@@ -46,6 +46,10 @@ public class Scene {
     boolean debugEnabled;
     DebugRenderer debugRenderer;
 
+    // 生命周期状态
+    private boolean active = false;
+    private boolean disposed = false;
+
     public Scene(Game game) {
         this.identifier = UUID.randomUUID().toString();
         cameraSystem.setViewportSize(game.getWindow().WINDOW_WIDTH, game.getWindow().WINDOW_HEIGHT);
@@ -122,12 +126,51 @@ public class Scene {
     }
 
     /**
-     * 退出场景时
-     * FIXME: 这里有些资源的释放需要优化
+     * 进入场景时调用（由 SceneManager 统一触发）
+     */
+    protected void onEnter(Game game) {
+    }
+
+    /**
+     * 离开场景时调用
+     */
+    protected void onExit(Game game) {
+    }
+
+    /**
+     * 场景自定义清理逻辑
+     */
+    protected void onDispose(Game game) {
+    }
+
+    /**
+     * 激活场景（由 SceneManager 调用）
+     */
+    final void enter(Game game) {
+        if (disposed)
+            throw new IllegalStateException("Scene already disposed: " + identifier);
+        if (active)
+            return;
+        active = true;
+        onEnter(game);
+    }
+
+    /**
+     * 退出场景并释放资源；重复调用安全
      *
      * @param game Game
      */
-    public void dispose(Game game) {
+    public final void dispose(Game game) {
+        if (disposed)
+            return;
+        disposed = true;
+
+        if (active) {
+            active = false;
+            onExit(game);
+        }
+        onDispose(game);
+
         // 释放物体持有的 GPU 资源
         for (GameObject go : gameObjects)
             go.getComponentSafely(Mesh.class).ifPresent(Mesh::dispose);
@@ -151,10 +194,15 @@ public class Scene {
 
         // 清除所有回调
         sceneCallBack.forEach((k, v) -> {
-            v.forEach((listener) -> game.getInput().unregisterKeyCallBack(k, listener));
+            if (game != null)
+                v.forEach((listener) -> game.getInput().unregisterKeyCallBack(k, listener));
         });
 
         sceneCallBack.clear();
+    }
+
+    public boolean isDisposed() {
+        return disposed;
     }
 
     public void sceneCallBackRegister(Game game, int key, Input.KeyHandler lis) {

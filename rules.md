@@ -58,13 +58,13 @@
 
 - 游戏入口继承 `Game` 并实现 `init()`，在 `init()` 里创建场景；由 `Game.initGame()` 完成窗口/GL/输入/UI/字体初始化并进入主循环，不要手动调用 `loop()`。
 - 场景继承 `Scene`，在 `putGameObject(Game)` 里放置物体、在 `putGameSceneUI(Game)` 里放置场景 UI。
-- 场景切换统一通过 `SceneManager`：
-  - `switchScene(scene)` 保留旧场景，新场景在帧末生效；
-  - `switchSceneAndDispose(scene)` 切换并销毁旧场景；
+- 场景切换统一通过 `SceneManager`，旧场景会被自动释放，不需要业务代码手动调用 `dispose`：
+  - `switchScene(scene)` 在帧末切换到新场景，自动释放旧场景并触发新场景 `onEnter`；
+  - `setScene(scene)` 立即切换，同样自动释放旧场景；
   - 不要在帧中途直接替换当前场景。
+- 场景生命周期钩子：`onEnter(Game)` 进入场景时调用；`onExit(Game)` 离开场景时调用；`onDispose(Game)` 自定义清理时调用。`Scene.dispose(Game)` 是幂等的统一清理入口，负责释放物体自持 `Mesh`、渲染队列动态合批缓冲、摄像机系统与调试渲染器，清理物体、UI、按键回调。
 - 销毁物体使用 `Scene.disposeGameObject(...)`，在帧末统一移除；不要直接修改正在遍历的列表。
-- 相机由场景持有，每个场景显式设置投影和视图；2D 游戏使用正交投影（常用归一化可视区 `[-1,1]` 或按宽高比修正）。
-- 场景 `dispose(Game)` 要清理物体、UI、按键回调，并释放物体自持的 `Mesh` GPU 资源、渲染队列动态合批缓冲和调试渲染器；程序退出由 `Game.quit()` 统一回收共享几何体、Program 与纹理缓存。
+- 程序退出由 `Game.quit()` 统一回收当前/待切换场景以及共享几何体、Program、纹理和音频资源。
 
 ## 5. 渲染与资源
 
@@ -176,7 +176,7 @@
 1. `Scene.update` 遍历每个物体的全部 `UpdateComponent`；`Transform` 支持父子层级变换与相机跟随。
 2. 碰撞系统完善：碰撞遍历/配对顺序确定化、高速穿透处理、碰撞层/掩码、Broadphase 空间划分（物体数量增多时）。
 3. 减少主循环每帧内存分配：`Scene.update` 的 collider 收集列表、`Input.update` 的临时数组/列表、实体运动中的临时 `Vector3f` 等改为复用缓存，降低 GC 抖动。
-4. 场景生命周期完善：`SceneManager` 切换场景时自动释放旧场景资源，提供 `onEnter`/`onExit`/`dispose` 统一生命周期，避免漏调 `dispose` 造成 GPU 资源泄漏；共享缓存的分场景引用计数与资源热重载。
+4. 资源生命周期进一步扩展：共享缓存的分场景引用计数、资源热重载与延迟卸载（场景自动释放与 `onEnter`/`onExit`/`onDispose` 生命周期已完成）。
 5. 音频系统体验优化：事件音效接入与场景音效管理、`AudioSource` 组件、3D 定位音源与监听器同步、音量设置持久化与热重载（BGM 流式播放已完成）。
 6. 渲染能力扩展：为 3D 几何体自动计算 AABB 并接入剔除；动态合批扩展索引合批、法线/切空间变换与更多内置几何体；透明物体排序与混合状态管理。
 7. 摄像机系统扩展：多摄像机同时渲染、分屏/视口区域、渲染层过滤、`CameraFollow` 平滑跟随/死区/震动组件与视锥平面缓存（当前只启用单个最高优先级主摄像机）。

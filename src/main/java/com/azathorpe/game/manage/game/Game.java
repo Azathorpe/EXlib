@@ -29,7 +29,7 @@ import static org.lwjgl.system.MemoryStack.stackPush;
  */
 public abstract class Game extends GameObject implements IGame {
     // TODO: 可以设置一个初始Scene, 让用户知道必须要放一个Scene进去才可以
-    final SceneManager sceneManager = new SceneManager(null);
+    final SceneManager sceneManager = new SceneManager(this);
     final Window window = new Window();
     final Input input = new Input();
     final UISystem uiSystem = new UISystem();
@@ -196,10 +196,8 @@ public abstract class Game extends GameObject implements IGame {
 
     @Override
     public void quit() {
-        // 先释放当前场景持有的资源，再统一释放共享缓存与全局渲染资源
-        Scene scene = getCurrentScene();
-        if (scene != null)
-            scene.dispose(this);
+        // 先释放当前场景（含待切换场景）持有的资源，再统一释放共享缓存与全局渲染资源
+        sceneManager.dispose(this);
         if (font != null) {
             font.dispose();
             font = null;

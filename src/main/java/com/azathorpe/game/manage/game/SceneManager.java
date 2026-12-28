@@ -2,69 +2,97 @@ package com.azathorpe.game.manage.game;
 
 /**
  * 场景管理器
+ * <p>
+ * 统一管理场景生命周期：切换场景时自动调用旧场景的 onExit/onDispose 并释放资源，
+ * 新场景生效时调用 onEnter。
  */
 public final class SceneManager {
+    private final Game game;
+
     // 当前场景
     private Scene currentScene;
 
     // 是否切换
     boolean pendingSwitch = false;
-    // 是否关闭原来的场景
-    boolean dispose = false;
     // 下一个场景
     Scene nxtScene = null;
 
-    public SceneManager(Scene currentScene) {
-        this.currentScene = currentScene;
+    public SceneManager(Game game) {
+        this.game = game;
     }
 
     /**
      * 确保一帧结束之后, 才进行场景的切换
      */
     public void nxtFrame(Game game) {
-        if (pendingSwitch) {
-            if (dispose)
-                currentScene.dispose(game);
-            dispose = false;
-            pendingSwitch = false;
-            currentScene = nxtScene;
-            nxtScene = null;
-        }
+        if (!pendingSwitch)
+            return;
+
+        Scene oldScene = currentScene;
+        Scene nextScene = nxtScene;
+        pendingSwitch = false;
+        nxtScene = null;
+
+        if (oldScene != null)
+            oldScene.dispose(game);
+        currentScene = nextScene;
+        if (currentScene != null)
+            currentScene.enter(game);
     }
 
     /**
-     * 切换场景 但是不关闭原来的场景
+     * 切换场景；旧场景会在本帧结束时自动释放
      *
      * @param scene 新的场景
      * @return 原来场景的标识
      */
     public String switchScene(Scene scene) {
-        if (!pendingSwitch) {
-            nxtScene = scene;
-            pendingSwitch = true;
-        }
+        if (scene == null)
+            throw new IllegalArgumentException("Scene cannot be null");
+        if (scene == currentScene || pendingSwitch)
+            return currentScene != null ? currentScene.getIdentifier() : null;
 
-        return currentScene.getIdentifier();
+        nxtScene = scene;
+        pendingSwitch = true;
+        return currentScene != null ? currentScene.getIdentifier() : null;
     }
 
     /**
-     * 切换场景 关闭原来的场景
-     *
-     * @param scene 新的场景
-     * @return 原来场景的标识
+     * 立即设置当前场景，自动释放原场景并触发新场景 onEnter
      */
-    public String switchSceneAndDispose(Scene scene) {
-        if (!pendingSwitch) {
-            nxtScene = scene;
-            pendingSwitch = true;
-            dispose = true;
-        }
+    public void setScene(Scene scene) {
+        if (scene == null)
+            throw new IllegalArgumentException("Scene cannot be null");
+        if (scene == currentScene)
+            return;
 
-        return currentScene.getIdentifier();
+        Scene dropped = nxtScene;
+        pendingSwitch = false;
+        nxtScene = null;
+        if (dropped != null && dropped != scene)
+            dropped.dispose(game);
+
+        Scene oldScene = currentScene;
+        currentScene = scene;
+        if (oldScene != null)
+            oldScene.dispose(game);
+        scene.enter(game);
     }
 
-    public void setScene(Scene scene) {
-        currentScene = scene;
+    /**
+     * 清理当前场景以及尚未生效的待切换场景
+     */
+    public void dispose(Game game) {
+        Scene dropped = nxtScene;
+        nxtScene = null;
+        pendingSwitch = false;
+        if (dropped != null && dropped != currentScene)
+            dropped.dispose(game);
+
+        Scene oldScene = currentScene;
+        currentScene = null;
+        if (oldScene != null)
+            oldScene.dispose(game);
     }
 
     public Scene getCurrentScene() {
