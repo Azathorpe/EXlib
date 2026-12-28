@@ -6,5 +6,14 @@ package com.azathorpe.game.system.ui;
 public class UIInput {
     public float mouseX, mouseY;
     public boolean mouseDown;
-    // 可加 hovered/pressed 元素追踪
+
+    /**
+     * 本帧输入的文本（由 UISystem 从 Input 队列填充）
+     */
+    public String textInput = "";
+    /**
+     * 本帧是否按下退格 / 回车
+     */
+    public boolean backspacePressed;
+    public boolean enterPressed;
 }

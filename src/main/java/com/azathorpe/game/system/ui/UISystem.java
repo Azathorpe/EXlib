@@ -23,16 +23,22 @@ public class UISystem {
     private final UIRenderer renderer = new UIRenderer();
     private final UIInput uiInput = new UIInput();
     private boolean initialized = false;
+    private Input input;
     /**
      * 用于判断CLICK
      */
     private UIElement pressedElement;
+    /**
+     * 当前键盘焦点元素
+     */
+    private UIElement focusedElement;
 
     public UISystem() {
     }
 
 
     public void init(Window window, Input input) {
+        this.input = input;
         int w = window.WINDOW_WIDTH, h = window.WINDOW_HEIGHT;
         renderer.init(w, h);
         initialized = true;
@@ -56,6 +62,12 @@ public class UISystem {
             // 2. 按下：记录命中的元素，发 MOUSE_DOWN
             if (action == GLFW_PRESS) {
                 pressedElement = findHit(scene, uiInput.mouseX, uiInput.mouseY);
+                // 焦点转移：按下任意元素或空白处都会更新焦点
+                if (focusedElement != pressedElement) {
+                    if (focusedElement != null) focusedElement.setFocused(false);
+                    focusedElement = pressedElement;
+                    if (focusedElement != null) focusedElement.setFocused(true);
+                }
                 if (pressedElement != null) {
                     pressedElement.handleInput(UIInputEvent.MOUSE_DOWN, type, uiInput.mouseX, uiInput.mouseY);
                 }
@@ -117,6 +129,12 @@ public class UISystem {
             uiInput.mouseY = (float) my.get(0);
         }
         uiInput.mouseDown = GLFW.glfwGetMouseButton(window.getHandle(), GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
+
+        // 分发键盘输入队列（由 Input 的 GLFW 回调收集）
+        uiInput.textInput = input.consumeTypedText();
+        var pressedKeys = input.consumePressedKeys();
+        uiInput.backspacePressed = pressedKeys.contains(GLFW_KEY_BACKSPACE);
+        uiInput.enterPressed = pressedKeys.contains(GLFW_KEY_ENTER) || pressedKeys.contains(GLFW_KEY_KP_ENTER);
 
         // 发送消息到所有UILayer
         for (UILayer layer : orderedLayers(curScene))

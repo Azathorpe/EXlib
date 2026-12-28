@@ -7,8 +7,10 @@ import org.joml.Vector3f;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Supplier;
 
 import static org.lwjgl.glfw.GLFW.*;
@@ -29,13 +31,22 @@ public class Input {
      */
     private final Map<String, MouseHandler> mouseHandlers = new HashMap<>();
 
+    // 文本输入队列（GLFW char 回调写入，UISystem 每帧消费后交给 UIInput）
+    private final StringBuilder pendingTypedText = new StringBuilder();
+    // 本批按下的按键（含重复），用于 UI 键盘操作
+    private final Set<Integer> pendingPressedKeys = new HashSet<>();
+
     public void init(Window window, Supplier<Game> game) {
         getGame = game;
         glfwSetKeyCallback(window.getHandle(), (win, key, scancode, action, mods) -> {
+            if (action == GLFW_PRESS || action == GLFW_REPEAT) pendingPressedKeys.add(key);
             List<KeyHandler> handlers = keyHandlers.get(key);
             if (handlers != null)
                 for (KeyHandler h : handlers) h.handle(getGame.get(), key, action, mods);
         });
+
+        // 字符输入（已处理 Shift/输入法等），供输入框使用
+        glfwSetCharCallback(window.getHandle(), (win, codepoint) -> pendingTypedText.appendCodePoint(codepoint));
 
         // TODO: Input整合所有输入
         glfwSetMouseButtonCallback(window.getHandle(), (win, button, action, mods) -> {
@@ -95,6 +106,26 @@ public class Input {
 
     public boolean unregisterMouseCallBack(String name) {
         return mouseHandlers.remove(name) != null;
+    }
+
+    /**
+     * 取出并清空自上次调用以来输入的文本
+     */
+    public String consumeTypedText() {
+        if (pendingTypedText.isEmpty()) return "";
+        String text = pendingTypedText.toString();
+        pendingTypedText.setLength(0);
+        return text;
+    }
+
+    /**
+     * 取出并清空本批按下的按键（GLFW key，包含按住重复）
+     */
+    public Set<Integer> consumePressedKeys() {
+        if (pendingPressedKeys.isEmpty()) return Set.of();
+        Set<Integer> keys = new HashSet<>(pendingPressedKeys);
+        pendingPressedKeys.clear();
+        return keys;
     }
 
     /**

@@ -8,6 +8,10 @@ public abstract class UIElement {
      * 是否参与鼠标命中（默认可视元素不拦截点击，交互控件需设为 true）
      */
     protected boolean interactive = false;
+    /**
+     * 是否拥有键盘焦点（由 UISystem 在鼠标按下命中时统一转移）
+     */
+    private boolean focused = false;
 
     public UIElement() {
     }
@@ -101,5 +105,13 @@ public abstract class UIElement {
 
     public void setInteractive(boolean interactive) {
         this.interactive = interactive;
+    }
+
+    public boolean isFocused() {
+        return focused;
+    }
+
+    public void setFocused(boolean focused) {
+        this.focused = focused;
     }
 }
