@@ -32,6 +32,10 @@ public class UIRenderer {
     private int batchTex = -1;
     private int batchVertexCount = 0;
     private int whiteTex;   // 1x1 白色纹理
+    private int viewportWidth, viewportHeight;
+    // 裁剪矩形栈（屏幕像素坐标，OpenGL 左下角原点）
+    private final int[][] clipStack = new int[16][4];
+    private int clipDepth = 0;
 
     public void init(int width, int height) {
         resize(width, height);
@@ -84,14 +88,18 @@ public class UIRenderer {
     }
 
     public void resize(int width, int height) {
+        viewportWidth = width;
+        viewportHeight = height;
         projection.identity().ortho(0, width, height, 0, -1, 1);   // y 翻转
     }
 
     public void begin() {
         batchTex = -1;
         batchVertexCount = 0;
+        clipDepth = 0;
 
         glDisable(GL_DEPTH_TEST);
+        glDisable(GL_SCISSOR_TEST);
         glEnable(GL_BLEND);
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
@@ -124,6 +132,63 @@ public class UIRenderer {
      */
     public void drawColorQuad(float x, float y, float w, float h, FarbeN color) {
         drawQuadByTexId(whiteTex, x, y, w, h, 0, 0, 1, 1, color);
+    }
+
+    /**
+     * 开启一个逻辑坐标裁剪区域（与当前裁剪区域自动求交）
+     */
+    public void pushClip(float x, float y, float w, float h) {
+        flush();
+        int left = Math.round(x);
+        int top = Math.round(y);
+        int right = Math.round(x + w);
+        int bottom = Math.round(y + h);
+        left = Math.max(0, Math.min(viewportWidth, left));
+        right = Math.max(0, Math.min(viewportWidth, right));
+        top = Math.max(0, Math.min(viewportHeight, top));
+        bottom = Math.max(0, Math.min(viewportHeight, bottom));
+        int sx = left;
+        int sy = viewportHeight - bottom;
+        int sw = Math.max(0, right - left);
+        int sh = Math.max(0, bottom - top);
+        if (clipDepth > 0) {
+            int[] parent = clipStack[clipDepth - 1];
+            int px0 = parent[0], py0 = parent[1];
+            int px1 = px0 + parent[2], py1 = py0 + parent[3];
+            int nx0 = Math.max(px0, sx);
+            int ny0 = Math.max(py0, sy);
+            int nx1 = Math.min(px1, sx + sw);
+            int ny1 = Math.min(py1, sy + sh);
+            sx = nx0;
+            sy = ny0;
+            sw = Math.max(0, nx1 - nx0);
+            sh = Math.max(0, ny1 - ny0);
+        }
+        if (clipDepth >= clipStack.length)
+            return;
+        clipStack[clipDepth][0] = sx;
+        clipStack[clipDepth][1] = sy;
+        clipStack[clipDepth][2] = sw;
+        clipStack[clipDepth][3] = sh;
+        clipDepth++;
+        glEnable(GL_SCISSOR_TEST);
+        glScissor(sx, sy, sw, sh);
+    }
+
+    /**
+     * 结束最近一次裁剪区域
+     */
+    public void popClip() {
+        if (clipDepth <= 0)
+            return;
+        flush();
+        clipDepth--;
+        if (clipDepth == 0) {
+            glDisable(GL_SCISSOR_TEST);
+        } else {
+            int[] rect = clipStack[clipDepth - 1];
+            glScissor(rect[0], rect[1], rect[2], rect[3]);
+        }
     }
 
     private void drawQuadByTexId(int texId, float x, float y, float w, float h,
@@ -186,6 +251,8 @@ public class UIRenderer {
     public void end() {
         flush();
         batchTex = -1;
+        clipDepth = 0;
+        glDisable(GL_SCISSOR_TEST);
 
         glBindVertexArray(0);
         glBindBuffer(GL_ARRAY_BUFFER, 0);

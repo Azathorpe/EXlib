@@ -70,6 +70,17 @@ public class UIButton extends UIElement {
 
     @Override
     public boolean handleInput(UIInputEvent event, UIMouseType mouseType, float px, float py) {
+        if (event == UIInputEvent.MOUSE_ENTER) {
+            isHovered = true;
+            updateTexture();
+            return true;
+        }
+        if (event == UIInputEvent.MOUSE_EXIT) {
+            isHovered = false;
+            updateTexture();
+            return true;
+        }
+
         // 松开：无论鼠标是否仍在按钮上，都必须复位 pressed 状态
         if (event == UIInputEvent.MOUSE_UP) {
             if (!isPressed) return false;

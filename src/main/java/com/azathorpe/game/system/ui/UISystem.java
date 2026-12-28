@@ -36,6 +36,10 @@ public class UISystem {
      * 当前键盘焦点元素
      */
     private UIElement focusedElement;
+    /**
+     * 当前鼠标悬停元素，用于分发 MOUSE_ENTER / MOUSE_EXIT
+     */
+    private UIElement hoveredElement;
 
     public UISystem() {
     }
@@ -148,6 +152,18 @@ public class UISystem {
         uiInput.backspacePressed = pressedKeys.contains(GLFW_KEY_BACKSPACE);
         uiInput.enterPressed = pressedKeys.contains(GLFW_KEY_ENTER) || pressedKeys.contains(GLFW_KEY_KP_ENTER);
 
+        // 鼠标跨元素移动时分发 MOUSE_EXIT / MOUSE_ENTER
+        UIElement currentHover = findHit(curScene, uiInput.mouseX, uiInput.mouseY);
+        if (currentHover != hoveredElement) {
+            if (hoveredElement != null)
+                hoveredElement.handleInput(UIInputEvent.MOUSE_EXIT, UIMouseType.MOUSE_1,
+                        uiInput.mouseX, uiInput.mouseY);
+            hoveredElement = currentHover;
+            if (hoveredElement != null)
+                hoveredElement.handleInput(UIInputEvent.MOUSE_ENTER, UIMouseType.MOUSE_1,
+                        uiInput.mouseX, uiInput.mouseY);
+        }
+
         // 发送消息到所有UILayer
         for (UILayer layer : orderedLayers(curScene))
             layer.update(deltaTime, uiInput);
@@ -169,6 +185,9 @@ public class UISystem {
     }
 
     public void dispose() {
+        pressedElement = null;
+        focusedElement = null;
+        hoveredElement = null;
         renderer.dispose();
     }
 }

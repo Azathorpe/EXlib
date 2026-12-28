@@ -114,12 +114,15 @@
   - `interactive` 默认为 `false`，只有可交互控件（按钮等）才参与鼠标命中，普通图片/文字不得拦截点击；
   - 只有可交互元素才接收 `MOUSE_DOWN` / `MOUSE_UP` / `CLICK`。
 - 点击语义：按下和抬起在同一元素上才触发 `CLICK`；`MOUSE_UP` 无论鼠标是否仍在控件上都必须派发，控件必须复位 pressed 状态。
+- 悬停语义：`UISystem` 每帧按命中顺序计算当前交互元素，鼠标跨元素时向旧元素派发 `MOUSE_EXIT`、向新元素派发 `MOUSE_ENTER`（通过 `handleInput`），自定义控件可在 `handleInput` 中响应；`UIButton` 已同步 hover 状态。
 - 组合控件（如 `UILabelButton`）必须同步自身 bounds、重写 `hitTest` 并转发 `update` 给子控件。
 - 内置常用控件：`UIButton`、`UILabelButton`、`UIImage`、`UIText`、`UIPanel`、`UIProgressBar`、`UISlider`、`UIToggle`、`UIInputField`；特殊控件（滚动视图、下拉框、布局组、遮罩等）由用户基于 `UIElement` 自行扩展，不强行塞进引擎。
 - 焦点由 `UISystem` 统一管理：鼠标按下命中某元素时转移焦点，点击空白处清除焦点；需要键盘输入的控件通过 `UIInput` 的 `textInput` / `backspacePressed` / `enterPressed` 读取输入，不得自行注册全局 GLFW 回调。
 - 交互控件在 `update` / `handleInput` 中维护自身 hover/pressed/dragging 状态，按下后的 `MOUSE_UP` 必须在移出控件时也能正确复位状态。
 - UI 渲染通过 `UIRenderer` 提交，按提交顺序合批；纹理切换或缓冲满立即 flush；禁止使用无序 Map 打乱层级顺序。
-- UI 文本使用 `Font.drawText`：先收集全部字形并上传图集再提交 quad；字体图集单通道 `GL_RED` 纹理通过 swizzle 映射为 `(1,1,1,R)`，不要在着色器里硬编码特殊分支。
+- UI 裁剪：`UIRenderer.pushClip(x, y, w, h)` / `popClip()` 使用 scissor 实现逻辑坐标裁剪并自动与父裁剪区域求交；`UILayer.setClip(...)` / `clearClip()` 同时作用于渲染与命中检测；裁剪状态变化前必须 flush，保证合批顺序不被破坏。
+- 布局辅助：`UILayer.layoutHorizontal(startX, y, spacing)` 与 `layoutVertical(x, startY, spacing)` 可快速排列子元素，其他布局由业务按需扩展。
+- UI 文本使用 `Font.drawText`：先收集全部字形再按页增量上传图集后提交 quad；图集支持多页自动分配，新增字形只上传脏矩形区域（`glTexSubImage2D`），不要每帧整图上传；字体图集单通道 `GL_RED` 纹理通过 swizzle 映射为 `(1,1,1,R)`，不要在着色器里硬编码特殊分支。
 - UI 坐标以逻辑窗口为基准；窗口尺寸变化必须通过 `Game` 的窗口尺寸回调同步 `Window.WINDOW_WIDTH/HEIGHT` 并调用 `UISystem.resize(...)`。
 - 交付前保证：文字颜色正确、不发生黑底红字；按钮在悬停/按下/移出松开后状态正确；窗口 resize 后命中与渲染一致。
 
@@ -181,6 +184,5 @@
 
 ## 13. 当前待改进方向（优先级参考）
 
-1. 输入与 UI 完善：`MOUSE_ENTER`/`MOUSE_EXIT` 事件真正分发；UI 字体多页图集、按脏区域增量上传、裁剪与布局扩展。
-2. 自动化测试：将 CameraSystem 数学、音频解码、RenderQueue 排序/合批、PhysicsSystem 碰撞、时间步长/Transform 矩阵等已有验证整理为正式测试。
-3. 补全 Arkanoid：`MapLoader`、关卡文件解析、道具效果等（在遵守上述规则前提下实现）。
+1. 自动化测试：将 CameraSystem 数学、音频解码、RenderQueue 排序/合批、PhysicsSystem 碰撞、时间步长/Transform 矩阵等已有验证整理为正式测试。
+2. 补全 Arkanoid：`MapLoader`、关卡文件解析、道具效果等（在遵守上述规则前提下实现）。
