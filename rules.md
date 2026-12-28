@@ -78,6 +78,7 @@
 - 派生矩阵只通过 `CameraSystem.getViewProjection(dest)` 等复制接口读取；世界鼠标拾取统一使用 `CameraSystem.screenToWorld(...)`，不要从外部直接改投影矩阵。
 - 纯 UI 场景可以不创建摄像机，此时 `Scene.render` 跳过世界渲染；UI 仍由 `UISystem` 独立渲染。
 - 音频系统为全局独立系统，由 `Game` 持有并通过 `game.getAudioSystem()` 调用；支持 WAV、OGG Vorbis、MP3（JLayer），音频资源放在 `music/`、`sounds/` 等目录下；设备不可用时自动降级为无操作，不得让游戏崩溃。
+- 音效按需整段缓存为共享 `AudioClip`；背景音乐使用后台线程分块解码（`MusicStream` + OpenAL queued buffers）流式播放，禁止把整首 BGM 一次性解码到内存；解码线程不直接调用 OpenAL，buffer 上传与队列维护在主线程 `AudioSystem.update()` 完成。
 - `Game.quit()` 负责调用 `AudioSystem.shutdown()` 释放 OpenAL source、buffer、context 与 device；业务层不要自行绕过系统释放音频资源。
 - 资源统一放在 `src/main/resources/` 下，代码中只使用相对 classpath 根的路径，例如：
   - `img/brick.png`、`img/start.png`
@@ -176,7 +177,7 @@
 2. 碰撞系统完善：碰撞遍历/配对顺序确定化、高速穿透处理、碰撞层/掩码、Broadphase 空间划分（物体数量增多时）。
 3. 减少主循环每帧内存分配：`Scene.update` 的 collider 收集列表、`Input.update` 的临时数组/列表、实体运动中的临时 `Vector3f` 等改为复用缓存，降低 GC 抖动。
 4. 场景生命周期完善：`SceneManager` 切换场景时自动释放旧场景资源，提供 `onEnter`/`onExit`/`dispose` 统一生命周期，避免漏调 `dispose` 造成 GPU 资源泄漏；共享缓存的分场景引用计数与资源热重载。
-5. 音频系统体验优化：BGM 改为 OpenAL queued buffer 后台流式解码（当前整曲解码约 35MB 内存与启动同步耗时）；事件音效接入、`AudioSource` 组件、3D 定位音源与监听器同步、音量设置持久化。
+5. 音频系统体验优化：事件音效接入与场景音效管理、`AudioSource` 组件、3D 定位音源与监听器同步、音量设置持久化与热重载（BGM 流式播放已完成）。
 6. 渲染能力扩展：为 3D 几何体自动计算 AABB 并接入剔除；动态合批扩展索引合批、法线/切空间变换与更多内置几何体；透明物体排序与混合状态管理。
 7. 摄像机系统扩展：多摄像机同时渲染、分屏/视口区域、渲染层过滤、`CameraFollow` 平滑跟随/死区/震动组件与视锥平面缓存（当前只启用单个最高优先级主摄像机）。
 8. 输入与 UI 完善：`MOUSE_ENTER`/`MOUSE_EXIT` 事件真正分发；UI 字体多页图集、按脏区域增量上传、裁剪与布局扩展。

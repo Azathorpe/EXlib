@@ -30,4 +30,21 @@ public final class AudioDecoder {
 
         throw new RuntimeException("Unsupported audio format: " + path);
     }
+
+    /**
+     * 打开流式解码器，供背景音乐分块解码使用
+     */
+    static StreamingAudioDecoder openStream(String path) {
+        String normalized = Resources.normalize(path);
+        String lower = normalized.toLowerCase(Locale.ROOT);
+
+        if (lower.endsWith(".wav"))
+            return new WavStreamDecoder(path);
+        if (lower.endsWith(".ogg"))
+            return new OggStreamDecoder(path);
+        if (lower.endsWith(".mp3"))
+            return new Mp3StreamDecoder(path);
+
+        throw new RuntimeException("Unsupported streaming audio format: " + path);
+    }
 }

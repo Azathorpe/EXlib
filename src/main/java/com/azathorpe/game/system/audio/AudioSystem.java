@@ -32,6 +32,7 @@ import static org.lwjgl.system.MemoryUtil.NULL;
  */
 public class AudioSystem {
     private static final int DEFAULT_MAX_VOICES = 32;
+    private static final int STREAM_BUFFER_COUNT = 6;
 
     private final Map<String, AudioClip> clipCache = new HashMap<>();
     private final Map<AudioClip, Integer> bufferCache = new IdentityHashMap<>();
@@ -97,6 +98,12 @@ public class AudioSystem {
                 continue;
             }
 
+            if (v.stream != null && !updateStreamingVoice(v, now)) {
+                releaseVoice(v);
+                it.remove();
+                continue;
+            }
+
             if (v.removeAfterFade) {
                 boolean finished = v.fadeDurationSeconds <= 0f
                         || now - v.fadeStartNanos >= (long) (v.fadeDurationSeconds * 1_000_000_000.0);
@@ -107,7 +114,14 @@ public class AudioSystem {
                 }
             } else if (!v.looping && !v.paused) {
                 int state = alGetSourcei(v.source, AL_SOURCE_STATE);
-                if (state == AL_STOPPED) {
+                if (v.stream != null) {
+                    if (state == AL_STOPPED && v.queuedStreamBuffers == 0
+                            && v.stream.isDecoderFinished()) {
+                        releaseVoice(v);
+                        it.remove();
+                        continue;
+                    }
+                } else if (state == AL_STOPPED) {
                     releaseVoice(v);
                     it.remove();
                     continue;
@@ -233,8 +247,9 @@ public class AudioSystem {
         if (!available)
             return null;
 
-        AudioClip clip = loadClip(path);
         float fade = Math.max(0f, fadeInSeconds);
+        // 先创建流并同步校验资源，失败时保留当前背景音乐
+        MusicStream stream = new MusicStream(path, loop);
 
         if (musicVoice != null) {
             Voice old = musicVoice;
@@ -248,32 +263,48 @@ public class AudioSystem {
         }
 
         int source = alGenSources();
-        if (source == 0)
+        if (source == 0) {
+            stream.close();
             throw new RuntimeException("Failed to create OpenAL source for music: " + path);
-
-        int buffer;
-        try {
-            buffer = getOrCreateBuffer(clip);
-        } catch (RuntimeException e) {
-            alDeleteSources(source);
-            throw e;
         }
 
-        alSourcei(source, AL_BUFFER, buffer);
-        alSourcei(source, AL_LOOPING, loop ? AL_TRUE : AL_FALSE);
-        alSourcei(source, AL_SOURCE_RELATIVE, AL_TRUE);
-        alSource3f(source, AL_POSITION, 0f, 0f, 0f);
-        alSourcef(source, AL_PITCH, 1f);
+        int[] buffers = new int[STREAM_BUFFER_COUNT];
+        int generated = 0;
+        try {
+            for (int i = 0; i < STREAM_BUFFER_COUNT; i++) {
+                int buffer = alGenBuffers();
+                if (buffer == 0)
+                    throw new RuntimeException("Failed to create OpenAL stream buffer: " + path);
+                buffers[i] = buffer;
+                generated++;
+            }
 
-        Voice voice = new Voice(source, true, 1f, loop);
-        long now = System.nanoTime();
-        if (fade > 0f)
-            voice.startFade(0f, 1f, now, fade, false);
-        voices.add(voice);
-        applyGain(voice, now, true);
-        alSourcePlay(source);
-        musicVoice = voice;
-        return new AudioHandle(this, voice);
+            alSourcei(source, AL_LOOPING, AL_FALSE);
+            alSourcei(source, AL_SOURCE_RELATIVE, AL_TRUE);
+            alSource3f(source, AL_POSITION, 0f, 0f, 0f);
+            alSourcef(source, AL_PITCH, 1f);
+
+            Voice voice = new Voice(source, true, 1f, loop);
+            voice.stream = stream;
+            voice.streamBuffers = buffers;
+            for (int buffer : buffers)
+                voice.freeStreamBuffers.add(buffer);
+
+            long now = System.nanoTime();
+            if (fade > 0f)
+                voice.startFade(0f, 1f, now, fade, false);
+            voices.add(voice);
+            applyGain(voice, now, true);
+            updateStreamingVoice(voice, now);
+            musicVoice = voice;
+            return new AudioHandle(this, voice);
+        } catch (RuntimeException e) {
+            for (int i = 0; i < generated; i++)
+                alDeleteBuffers(buffers[i]);
+            alDeleteSources(source);
+            stream.close();
+            throw e;
+        }
     }
 
     /**
@@ -514,8 +545,22 @@ public class AudioSystem {
         if (v == null || !v.active)
             return;
         v.active = false;
-        if (available) {
+        if (available)
             alSourceStop(v.source);
+
+        if (v.stream != null) {
+            v.stream.close();
+            if (available) {
+                alSourcei(v.source, AL_BUFFER, 0);
+                if (v.streamBuffers != null) {
+                    for (int buffer : v.streamBuffers)
+                        alDeleteBuffers(buffer);
+                }
+            }
+            v.stream = null;
+        }
+
+        if (available) {
             if (v.music) {
                 alDeleteSources(v.source);
             } else {
@@ -525,6 +570,66 @@ public class AudioSystem {
         }
         if (musicVoice == v)
             musicVoice = null;
+    }
+
+    /**
+     * 维护流式背景音乐的 OpenAL buffer 队列
+     *
+     * @return 解码流是否正常
+     */
+    private boolean updateStreamingVoice(Voice v, long now) {
+        Throwable error = v.stream.takeError();
+        if (error != null) {
+            System.err.println("[AudioSystem] Music stream error: " + error.getMessage());
+            return false;
+        }
+        if (!available)
+            return true;
+
+        int processed = alGetSourcei(v.source, AL_BUFFERS_PROCESSED);
+        while (processed-- > 0) {
+            int buffer = alSourceUnqueueBuffers(v.source);
+            v.queuedStreamBuffers--;
+            PcmChunk chunk = v.stream.poll();
+            if (chunk != null) {
+                uploadStreamChunk(v, buffer, chunk);
+                alSourceQueueBuffers(v.source, buffer);
+                v.queuedStreamBuffers++;
+            } else {
+                v.freeStreamBuffers.add(buffer);
+            }
+        }
+
+        while (!v.freeStreamBuffers.isEmpty()) {
+            PcmChunk chunk = v.stream.poll();
+            if (chunk == null)
+                break;
+            int buffer = v.freeStreamBuffers.remove(v.freeStreamBuffers.size() - 1);
+            uploadStreamChunk(v, buffer, chunk);
+            alSourceQueueBuffers(v.source, buffer);
+            v.queuedStreamBuffers++;
+        }
+
+        if (!v.paused) {
+            int state = alGetSourcei(v.source, AL_SOURCE_STATE);
+            if (!v.playbackStarted && v.queuedStreamBuffers > 0) {
+                alSourcePlay(v.source);
+                v.playbackStarted = true;
+            } else if (v.playbackStarted && state == AL_STOPPED && v.queuedStreamBuffers > 0) {
+                // 解码暂时落后导致队列耗尽，补充数据后恢复播放
+                alSourcePlay(v.source);
+            }
+        }
+        return true;
+    }
+
+    private void uploadStreamChunk(Voice v, int buffer, PcmChunk chunk) {
+        int format = chunk.channels == 1 ? AL_FORMAT_MONO16 : AL_FORMAT_STEREO16;
+        alBufferData(buffer, format, chunk.samples, chunk.sampleRate);
+        if (v.streamChannels < 0) {
+            v.streamChannels = chunk.channels;
+            v.streamSampleRate = chunk.sampleRate;
+        }
     }
 
     private void fadeOutVoice(Voice v, float seconds, boolean removeOnDone) {
@@ -582,6 +687,15 @@ public class AudioSystem {
         boolean removeAfterFade;
 
         float appliedGain = -1f;
+
+        // 背景音乐流式播放状态
+        MusicStream stream;
+        int[] streamBuffers;
+        final List<Integer> freeStreamBuffers = new ArrayList<>();
+        int queuedStreamBuffers;
+        int streamSampleRate = -1;
+        int streamChannels = -1;
+        boolean playbackStarted;
 
         Voice(int source, boolean music, float volume, boolean looping) {
             this.source = source;
