@@ -13,12 +13,12 @@ import com.azathorpe.game.opengl.shader.Program;
 import com.azathorpe.game.opengl.shader.ProgramCache;
 import com.azathorpe.utils.struct.color.Farbe;
 import com.azathorpe.utils.struct.color.Pal;
+import org.impl.azathorpe.arkanoid.scene.GameScene;
 import org.joml.Vector3f;
 
 import java.awt.*;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Random;
 
 public class Ball extends GameObject {
     // 共享几何体与着色器程序
@@ -27,9 +27,11 @@ public class Ball extends GameObject {
             "VertexShader/MainVertexShader.GLSL",
             "FragmentShader/MainFragmentShader.GLSL");
 
-    Random rand = new Random();
-    Vector3f direction = new Vector3f(0.3f, rand.nextFloat(1) + 0.5f, 0);
+    // 固定初始方向，保证确定性
+    private final Vector3f direction = new Vector3f(0.3f, 0.85f, 0f);
     private float ballSpeed = 0.03f;
+    private float radius;
+    private Farbe color;
 
     private static final float maxSpeed = 0.1f;
     private static final float minSpeed = 0.01f;
@@ -91,10 +93,12 @@ public class Ball extends GameObject {
     }
 
     public Ball() {
-        this(0, 0, 0, Pal.BLUE);
+        this(0.02f, 16, 16, Pal.BLUE);
     }
 
     public Ball(float radius, int stacks, int slices, Farbe color) {
+        this.radius = radius;
+        this.color = color;
         this.addComponent(new Mesh(QUAD));
         this.addComponent(new Material(PROGRAM, color));
 
@@ -130,6 +134,12 @@ public class Ball extends GameObject {
                 // 左右边界得分/重置（或反弹）
                 if (pos.x > 1.0f || pos.x < -1.0f)
                     direction.x = -direction.x;
+
+                // 掉出底部：交给场景处理生命值与重新发球
+                if (pos.y < -1.15f) {
+                    if (getRoot() instanceof Game root && root.getCurrentScene() instanceof GameScene scene)
+                        scene.onBallLost(Ball.this);
+                }
             }
         });
 
@@ -170,5 +180,39 @@ public class Ball extends GameObject {
 
     public void mulBallSpeed(float speed) {
         this.ballSpeed = Math.clamp(ballSpeed * speed, minSpeed, maxSpeed);
+    }
+
+    public float getBallSpeed() {
+        return ballSpeed;
+    }
+
+    public float getRadius() {
+        return radius;
+    }
+
+    public Vector3f getDirection() {
+        return direction;
+    }
+
+    public Farbe getColor() {
+        return color;
+    }
+
+    /**
+     * 复制当前球并在相同位置按给定角度分裂出新球（用于 MULTI_BALL 道具）
+     */
+    public Ball spawnSplit(Game game, float angleRadians) {
+        if (game == null || game.getCurrentScene() == null)
+            return null;
+        Ball extra = new Ball(radius, 16, 16, color);
+        extra.ballSpeed = this.ballSpeed;
+        extra.direction.set(this.direction).rotateZ(angleRadians);
+        extra.setParent(game);
+        Transform src = getComponent(Transform.class);
+        Transform dst = extra.getComponent(Transform.class);
+        dst.position.set(src.position);
+        dst.scale.set(src.scale);
+        game.getCurrentScene().addGameObject(extra);
+        return extra;
     }
 }

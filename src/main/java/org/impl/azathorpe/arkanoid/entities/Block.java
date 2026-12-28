@@ -12,6 +12,8 @@ import com.azathorpe.game.opengl.shader.Program;
 import com.azathorpe.game.opengl.shader.ProgramCache;
 import com.azathorpe.utils.struct.color.Farbe;
 
+import java.util.Random;
+
 public class Block extends GameObject {
     private static final float HALF_W = 0.045f;   // 半宽（格子尺寸）
     private static final float HALF_H = 0.045f;   // 半高
@@ -23,8 +25,16 @@ public class Block extends GameObject {
             "FragmentShader/MainFragmentShader.GLSL");
 
     private boolean destroyed = false;
+    private final Random dropRandom = new Random(1L);
 
     int blockType = -1;
+
+    /**
+     * 设置该砖块的掉落随机种子，保证同关卡地图掉落序列可复现
+     */
+    public void setDropSeed(long seed) {
+        dropRandom.setSeed(seed);
+    }
 
     public Block(Farbe color, int blockType) {
         addComponent(new Mesh(QUAD));
@@ -51,9 +61,9 @@ public class Block extends GameObject {
                     // Block.onEnterCollider2D 里，球撞砖块时
                     if (other.getOwner() instanceof Ball && !destroyed) {
                         destroyed = true;
-                        if (Math.random() < 0.3) {
+                        if (dropRandom.nextFloat() < 0.3f) {
                             ItemType[] types = ItemType.values();
-                            ItemType t = types[(int) (Math.random() * types.length)];
+                            ItemType t = types[dropRandom.nextInt(types.length)];
                             Item item = new Item(t);
                             item.setParent(root);
                             item.getComponent(Transform.class).position.set(
