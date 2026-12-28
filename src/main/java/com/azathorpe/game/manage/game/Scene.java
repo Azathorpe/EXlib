@@ -8,6 +8,7 @@ import com.azathorpe.game.gameobj.components.base.Mesh;
 import com.azathorpe.game.gameobj.components.base.Transform;
 import com.azathorpe.game.manage.debugger.DebugRenderer;
 import com.azathorpe.game.opengl.shader.Texture;
+import com.azathorpe.game.system.CameraSystem;
 import com.azathorpe.game.system.PhysicsSystem;
 import com.azathorpe.game.system.ui.UILayer;
 import com.azathorpe.game.system.ui.uis.UIImage;
@@ -28,13 +29,15 @@ public class Scene {
     List<GameObject> disposeObjects = new ArrayList<>();
     // 物理系统
     private final PhysicsSystem physics = new PhysicsSystem();
+    // 摄像机系统：管理场景中的 Camera 组件与活动摄像机矩阵
+    private final CameraSystem cameraSystem = new CameraSystem();
     // 渲染队列：排序、状态缓存、视锥剔除与实例化合批
     private final RenderQueue renderQueue = new RenderQueue();
+    // 每帧渲染共用的 view-projection 缓存
+    private final Matrix4f frameViewProjection = new Matrix4f();
 
     // Scene级UI(会随着Scene的生命周期)
     private final List<UILayer> uiLayers = new ArrayList<>();
-
-    Camera camera = new Camera();
 
     // Scene 的按键回调
     private final Map<Integer, List<Input.KeyHandler>> sceneCallBack = new HashMap<>();
@@ -45,6 +48,7 @@ public class Scene {
 
     public Scene(Game game) {
         this.identifier = UUID.randomUUID().toString();
+        cameraSystem.setViewportSize(game.getWindow().WINDOW_WIDTH, game.getWindow().WINDOW_HEIGHT);
         putGameObject(game);
         putGameSceneUI(game);
 
@@ -53,6 +57,7 @@ public class Scene {
 
     public Scene(Game game, String identifier) {
         this.identifier = identifier;
+        cameraSystem.setViewportSize(game.getWindow().WINDOW_WIDTH, game.getWindow().WINDOW_HEIGHT);
         putGameObject(game);
         putGameSceneUI(game);
 
@@ -60,10 +65,14 @@ public class Scene {
     }
 
     public void render() {
-        // 整个场景共用同一个 view-projection 矩阵
-        Matrix4f viewProjection = new Matrix4f(camera.getProjection()).mul(camera.getView());
+        // 没有活动摄像机时跳过世界渲染（UI 由 UISystem 独立渲染）
+        if (cameraSystem.getActiveCamera() == null)
+            return;
 
-        renderQueue.begin(viewProjection);
+        // 整个场景共用同一个 view-projection 矩阵
+        cameraSystem.getViewProjection(frameViewProjection);
+
+        renderQueue.begin(frameViewProjection);
         for (GameObject gameObject : gameObjects) {
             Optional<Transform> transformOpt = gameObject.getComponentSafely(Transform.class);
             Optional<Material> materialOpt = gameObject.getComponentSafely(Material.class);
@@ -81,7 +90,7 @@ public class Scene {
         if (debugEnabled) {
             if (debugRenderer == null)
                 debugRenderer = new DebugRenderer();
-            Matrix4f mvp = camera.getMVP(new Matrix4f());   // model = I
+            Matrix4f mvp = frameViewProjection;   // model = I
             for (GameObject go : gameObjects) {
                 go.getComponentSafely(BoxCollider2D.class).ifPresent(c -> {
                     float r = c.isTrigger ? 0 : 1;   // 触发器绿色，实体红色
@@ -107,6 +116,9 @@ public class Scene {
         }
         // 2. 物理检测
         physics.update(colliders);
+
+        // 3. 更新摄像机系统（在逻辑更新之后、渲染之前）
+        cameraSystem.update(this);
     }
 
     /**
@@ -122,8 +134,9 @@ public class Scene {
         for (GameObject go : disposeObjects)
             go.getComponentSafely(Mesh.class).ifPresent(Mesh::dispose);
 
-        // 释放渲染队列动态合批缓冲与调试渲染器
+        // 释放渲染队列动态合批缓冲、摄像机系统与调试渲染器
         renderQueue.dispose();
+        cameraSystem.clear();
         if (debugRenderer != null) {
             debugRenderer.close();
             debugRenderer = null;
@@ -197,12 +210,8 @@ public class Scene {
 
     }
 
-    public Camera getCamera() {
-        return camera;
-    }
-
-    public void setCamera(Camera camera) {
-        this.camera = camera;
+    public CameraSystem getCameraSystem() {
+        return cameraSystem;
     }
 
     public String getIdentifier() {

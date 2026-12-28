@@ -1,6 +1,7 @@
 package org.impl.azathorpe.pong.scene;
 
 import com.azathorpe.game.gameobj.GameObject;
+import com.azathorpe.game.gameobj.components.Camera;
 import com.azathorpe.game.gameobj.components.base.Transform;
 import com.azathorpe.game.gameobj.components.UpdateComponent;
 import com.azathorpe.game.manage.game.Game;
@@ -79,14 +80,13 @@ public class GameScene extends Scene {
         ball = new Ball(0.02f, 24, 24, new Color(10, 120, 150));
         ball.setParent(game);
 
-        float aspect = (float) game.getWindow().WINDOW_WIDTH / (float) game.getWindow().WINDOW_HEIGHT;
-        this.getCamera()
-                .getProjection().ortho(
-                        -aspect, aspect,
-                        -1, 1,
-                        -1, 1
-                );
-        this.addGameObject(player1, player2, ball);
+        // 摄像机实体：自动宽高比 2D 正交，可视区半高 1
+        GameObject cameraObject = new GameObject();
+        cameraObject.setParent(game);
+        cameraObject.addComponent(new Transform());
+        cameraObject.addComponent(new Camera().setOrthographicSize(1f));
+
+        this.addGameObject(player1, player2, ball, cameraObject);
 
         this.sceneCallBackRegister(game, GLFW_KEY_ESCAPE, (myGame, key, action, mods) -> {
             if (action == GLFW_PRESS)

@@ -2,11 +2,11 @@ package com.azathorpe;
 
 import com.azathorpe.game.gameobj.GameObject;
 import com.azathorpe.game.gameobj.components.BoxCollider2D;
+import com.azathorpe.game.gameobj.components.Camera;
 import com.azathorpe.game.gameobj.components.base.Material;
 import com.azathorpe.game.gameobj.components.base.Mesh;
 import com.azathorpe.game.gameobj.components.base.Transform;
 import com.azathorpe.game.gameobj.components.UpdateComponent;
-import com.azathorpe.game.manage.game.Camera;
 import com.azathorpe.game.manage.game.Game;
 import com.azathorpe.game.manage.game.Scene;
 import com.azathorpe.game.manage.game.Window;
@@ -20,7 +20,6 @@ import com.azathorpe.game.opengl.shader.VertexShader;
 import com.azathorpe.game.system.ui.UILayer;
 import com.azathorpe.game.system.ui.uis.*;
 import com.azathorpe.utils.io.ObjectLoader;
-import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.lwjgl.*;
 import org.lwjgl.glfw.*;
@@ -53,21 +52,6 @@ public class Main extends Game {
     class TestScene extends Scene {
         public TestScene(Game game) {
             super(game);
-            int height = getWindow().WINDOW_HEIGHT;
-            int width = getWindow().WINDOW_WIDTH;
-            this.setCamera(new Camera() {{
-                Matrix4f projection = new Matrix4f();
-                projection.perspective((float) Math.toRadians(45.0f), (float) width / height, 0.1f, 100.0f);
-                setProjection(projection);
-
-                Matrix4f view = new Matrix4f();
-                view.lookAt(
-                        new Vector3f(4, 3, 3),
-                        new Vector3f(0, 0, 0),
-                        new Vector3f(0, 1, 0)
-                );
-                setView(view);
-            }});
         }
 
         @Override
@@ -78,8 +62,16 @@ public class Main extends Game {
             gameObject.setParent(game);
             addGameObject(gameObject);
 
-            GameObject uper = new GameObject();
-            uper.setParent(game);
+            // 3D 摄像机实体：透视投影 + lookAt 目标点
+            GameObject cameraObject = new GameObject();
+            cameraObject.setParent(game);
+
+            Transform cameraTransform = new Transform();
+            cameraTransform.position.set(20f, 3f, 0f);
+            cameraObject.addComponent(cameraTransform);
+            cameraObject.addComponent(new Camera()
+                    .setPerspective((float) Math.toRadians(45.0f), 0.1f, 100.0f)
+                    .lookAt(new Vector3f(0f, 0f, 0f), new Vector3f(0f, 1f, 0f)));
 
             final float[] yaw = {0f};
             float radius = 20f;
@@ -88,25 +80,19 @@ public class Main extends Game {
             // 每帧
             float dt = 0.016f; // 或真实帧间隔
 
-            uper.addComponent(new UpdateComponent() {
+            cameraObject.addComponent(new UpdateComponent() {
                 @Override
                 public void input(Game game) {
-                    Camera camera = ((Game) uper.getRoot()).getCurrentScene().getCamera();
-
                     yaw[0] += speed * dt;
                     float x = target.x + radius * (float) Math.sin(yaw[0]);
                     float z = target.z + radius * (float) Math.cos(yaw[0]);
 
-                    Vector3f eye = new Vector3f(x, 3f, z);   // y=3 固定高度
-
-                    Matrix4f view = new Matrix4f().lookAt(eye, target, new Vector3f(0, 1, 0));
-                    camera.setView(view);
+                    Transform transform = getOwner().getComponent(Transform.class);
+                    transform.position.set(x, 3f, z);   // y=3 固定高度
                 }
             });
 
-            uper.addComponent(new Transform());
-
-            addGameObject(uper);
+            addGameObject(cameraObject);
         }
 
         @Override

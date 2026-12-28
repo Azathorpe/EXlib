@@ -14,13 +14,13 @@
 
 引擎代码（`src/main/java/com/azathorpe`）：
 
-- `game.manage.game`：`Game`、`IGame`、`Scene`、`SceneManager`、`Window`、`Input`、`Camera`、`RenderQueue`、`RenderItem`。
+- `game.manage.game`：`Game`、`IGame`、`Scene`、`SceneManager`、`Window`、`Input`、`RenderQueue`、`RenderItem`。
 - `game.manage`：`MousePicker`、`Prefab`；`game.manage.debugger`：`DebugRenderer`。
 - `game.gameobj`：`GameObject`、`Component`。
   - `game.gameobj.components.base`：`Transform`、`Mesh`、`Material`。
-  - `game.gameobj.components`：`BoxCollider2D`、`UpdateComponent`、`MouseInteractive`。
+  - `game.gameobj.components`：`BoxCollider2D`、`UpdateComponent`、`MouseInteractive`、`Camera`。
 - `game.opengl`：`VAO`、`VBO`、`EBO`、`Geometry`、`GeometryCache`、`MeshFactory`、`VertexFormat`、`VertexAttribPointer`；`game.opengl.shader`：`Shader`、`VertexShader`、`FragmentShader`、`Program`、`ProgramCache`、`Texture`。
-- `game.system`：`PhysicsSystem`、`CollisionPair`。
+- `game.system`：`PhysicsSystem`、`CollisionPair`、`CameraSystem`。
 - `game.system.ui`：`UISystem`、`UIRenderer`、`UIElement`、`UILayer`、`UIInput`、`UIInputEvent`、`UIMouseType`。
   - `game.system.ui.uis`：`UIButton`、`UILabelButton`、`UIImage`、`UIText`、`UIPanel`、`UIProgressBar`、`UISlider`、`UIToggle`、`UIInputField`。
   - `game.system.ui.font`：`Font`、`Glyph`。
@@ -71,6 +71,11 @@
 - 场景渲染统一走 `RenderQueue`：按 Program → Texture → 合批键排序绘制，缓存 GL 状态，支持 2D 包围盒视锥剔除；不要绕过队列直接提交绘制。
 - 共享几何体通过 `GeometryCache` / `MeshFactory` 获取，顶点属性统一使用 `VertexFormat` 约定（location 0 位置、1 UV/顶点色、2 法线；实例属性 2-6）。
 - 绘制路径：普通索引绘制、GPU 实例化（Program 通过 `ProgramCache.registerInstancedVariant` 注册变体，按 Geometry+Program+Texture 分组）、动态合批（无 EBO/无 `MODEL` uniform、同一顶点布局的物体合并到动态 VBO）。
+- 摄像机使用独立系统：场景中的摄像机必须是挂载了 `Camera` 组件（同时有 `Transform`）的 `GameObject`，通过 `Scene.getCameraSystem()` 查询与转换坐标；不要绕过系统直接保存或修改 view/projection 矩阵。
+- `Camera` 组件只保存配置与优先级，姿态由所属物体的 `Transform` 驱动：2D 正交使用 `Transform.position`、`Transform.rotation.z` 与 `Camera.zoom`；3D 透视默认使用 `Transform.position + rotation`，也可用 `Camera.lookAt(...)` 覆盖朝向。
+- `CameraSystem.update(scene)` 在 `Scene.update` 的逻辑/物理更新之后、渲染之前调用；自动正交（`setOrthographicSize`）与自动透视（`setPerspective`）按当前视口自动计算宽高比，固定正交使用 `setOrthographicBounds`。
+- 派生矩阵只通过 `CameraSystem.getViewProjection(dest)` 等复制接口读取；世界鼠标拾取统一使用 `CameraSystem.screenToWorld(...)`，不要从外部直接改投影矩阵。
+- 纯 UI 场景可以不创建摄像机，此时 `Scene.render` 跳过世界渲染；UI 仍由 `UISystem` 独立渲染。
 - 资源统一放在 `src/main/resources/` 下，代码中只使用相对 classpath 根的路径，例如：
   - `img/brick.png`、`img/start.png`
   - `font/advent.ttf`
@@ -168,3 +173,4 @@
 6. 渲染能力扩展：动态合批目前仅支持无 EBO、无 `MODEL` uniform、单属性 VBO 的几何体，可按需扩展索引合批、法线/切空间变换与更多内置几何体。
 7. 资源生命周期完善：场景切换但未 dispose 时的旧场景资源回收、共享缓存的分场景引用计数与资源热重载。
 8. 补全 Arkanoid：`MapLoader`、关卡文件解析、道具效果等（在遵守上述规则前提下实现）。
+9. 摄像机系统扩展：多摄像机同时渲染、分屏/视口区域、渲染层过滤、跟随/平滑/震动组件与视锥平面缓存等按需扩展（当前只启用单个最高优先级主摄像机）。

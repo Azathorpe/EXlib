@@ -3,6 +3,7 @@ package com.azathorpe.game.manage.game;
 import com.azathorpe.game.gameobj.GameObject;
 import com.azathorpe.game.gameobj.components.BoxCollider2D;
 import com.azathorpe.game.manage.MousePicker;
+import com.azathorpe.game.system.CameraSystem;
 import org.joml.Vector3f;
 
 import java.util.ArrayList;
@@ -63,6 +64,10 @@ public class Input {
     public void update(Game game) {
         Scene currentScene = game.getCurrentScene();
         Window window = game.getWindow();
+        CameraSystem cameraSystem = currentScene.getCameraSystem();
+        if (cameraSystem.getActiveCamera() == null)
+            return;
+
         // 1. 收集所有 BoxCollider2D
         List<BoxCollider2D> colliders = new ArrayList<>();
         for (GameObject go : currentScene.getGameObject()) {
@@ -72,17 +77,11 @@ public class Input {
         // 需要先知道当前鼠标世界坐标（用最新 cursor pos）
         double[] mx = new double[1], my = new double[1];
         glfwGetCursorPos(window.getHandle(), mx, my);
-        // 屏幕坐标 → 世界坐标（取决于你的投影）
-        float worldX = (float) mx[0];
-        float worldY = (float) my[0];
-        Vector3f vector3f = currentScene.camera.screenToWorld(worldX, worldY,
-                window.WINDOW_WIDTH, window.WINDOW_HEIGHT,
-                currentScene.camera.projection, currentScene.camera.view);
-        worldX = vector3f.x;
-        worldY = vector3f.y;
+        // 屏幕坐标 → 世界坐标（由摄像机系统转换）
+        Vector3f world = cameraSystem.screenToWorld(mx[0], my[0]);
 
         // 更新 hover（保证 pressed 时 hovered 是最新的）
-        mousePicker.update(game, colliders, worldX, worldY);
+        mousePicker.update(game, colliders, world.x, world.y);
     }
 
     /**

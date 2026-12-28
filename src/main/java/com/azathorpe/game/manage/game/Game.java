@@ -63,11 +63,14 @@ public abstract class Game extends GameObject implements IGame {
             glViewport(0, 0, width, height);
         });
 
-        // 窗口尺寸变化时同步逻辑尺寸并更新 UI 投影
+        // 窗口尺寸变化时同步逻辑尺寸并更新 UI 投影与摄像机视口
         glfwSetWindowSizeCallback(getWindowHandle(), (win, width, height) -> {
             window.WINDOW_WIDTH = width;
             window.WINDOW_HEIGHT = height;
             uiSystem.resize(width, height);
+            Scene scene = getCurrentScene();
+            if (scene != null)
+                scene.getCameraSystem().setViewportSize(width, height);
         });
 
         // 初始化input

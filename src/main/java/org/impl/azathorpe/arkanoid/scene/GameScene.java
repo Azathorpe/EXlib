@@ -1,5 +1,7 @@
 package org.impl.azathorpe.arkanoid.scene;
 
+import com.azathorpe.game.gameobj.GameObject;
+import com.azathorpe.game.gameobj.components.Camera;
 import com.azathorpe.game.gameobj.components.UpdateComponent;
 import com.azathorpe.game.gameobj.components.base.Transform;
 import com.azathorpe.game.manage.game.Game;
@@ -16,9 +18,6 @@ public class GameScene extends Scene {
 
     public GameScene(Game game) {
         super(game);
-        // 相机：2D 正交，可视区 x∈[-1,1] y∈[-1,1]
-        getCamera().setProjection(new org.joml.Matrix4f().ortho(-1, 1, -1, 1, -1, 1));
-        getCamera().setView(new org.joml.Matrix4f());
     }
 
     @Override
@@ -56,6 +55,14 @@ public class GameScene extends Scene {
 
         // 4. 边界墙（左/右/上），用 Block 做不可破坏的墙
         // 简化：不加墙，靠 Ball 的边界反弹（Ball 已有 x/y 边界逻辑）
+
+        // 5. 摄像机实体：2D 正交，可视区固定 x∈[-1,1] y∈[-1,1]
+        GameObject cameraObject = new GameObject();
+        cameraObject.setParent(game);
+        cameraObject.addComponent(new Transform());
+        cameraObject.addComponent(new Camera()
+                .setOrthographicBounds(-1f, 1f, -1f, 1f, -1f, 1f));
+        addGameObject(cameraObject);
     }
 
     public Ball getBall() { return ball; }
