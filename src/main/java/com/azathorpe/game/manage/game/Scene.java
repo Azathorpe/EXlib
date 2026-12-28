@@ -151,8 +151,8 @@ public class Scene {
             if (collider != null)
                 frameColliders.add(collider);
         }
-        // 2. 物理检测
-        physics.update(frameColliders);
+        // 2. 物理检测（传入步长以驱动 Rigidbody2D 积分与碰撞响应）
+        physics.update(frameColliders, game.getDeltaTime());
 
         // 3. 更新摄像机系统（在逻辑更新之后、渲染之前）
         cameraSystem.update(this, game.getDeltaTime());

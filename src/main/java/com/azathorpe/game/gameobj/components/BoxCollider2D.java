@@ -44,6 +44,24 @@ public abstract class BoxCollider2D extends Component implements MouseInteractiv
         return (layer & other.mask) != 0 && (other.layer & mask) != 0;
     }
 
+    /**
+     * 生成指定索引对应的碰撞层位
+     */
+    public static int layerBit(int index) {
+        if (index < 0 || index >= 31)
+            throw new IllegalArgumentException("Collision layer index must be in [0, 30]");
+        return 1 << index;
+    }
+
+    /**
+     * 设置碰撞层与掩码，返回自身便于链式配置
+     */
+    public BoxCollider2D setCollisionLayer(int layer, int mask) {
+        this.layer = layer;
+        this.mask = mask;
+        return this;
+    }
+
     public float getPreviousCenterX() {
         return previousCenterX;
     }

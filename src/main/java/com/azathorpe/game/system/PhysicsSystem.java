@@ -1,6 +1,10 @@
 package com.azathorpe.game.system;
 
+import com.azathorpe.game.gameobj.GameObject;
 import com.azathorpe.game.gameobj.components.BoxCollider2D;
+import com.azathorpe.game.gameobj.components.Rigidbody2D;
+import com.azathorpe.game.gameobj.components.base.Transform;
+import org.joml.Vector2f;
 import org.joml.Vector3f;
 
 import java.util.ArrayList;
@@ -21,6 +25,7 @@ import java.util.Set;
  */
 public class PhysicsSystem {
     private static final float EPSILON = 1e-7f;
+    public static final float DEFAULT_GRAVITY_Y = -9.8f;
     private static final Comparator<CollisionPair> PAIR_ORDER = (p1, p2) -> {
         int c = Integer.compare(p1.orderA, p2.orderA);
         return c != 0 ? c : Integer.compare(p1.orderB, p2.orderB);
@@ -46,15 +51,26 @@ public class PhysicsSystem {
     private int[] sortedOrder = new int[64];
 
     private final Vector3f centerScratch = new Vector3f();
+    private final Vector3f responsePosition = new Vector3f();
 
     private int physicsFrame = 0;
+
+    /**
+     * 重力加速度（世界坐标，可在场景外部配置）
+     */
+    public float gravityY = DEFAULT_GRAVITY_Y;
 
     // 当前窄检测产出的碰撞信息（复用字段，避免临时对象）
     private float hitNormalX;
     private float hitNormalY;
     private float hitTime;
+    private float hitPenetration;
 
     public void update(List<BoxCollider2D> colliders) {
+        update(colliders, 0f);
+    }
+
+    public void update(List<BoxCollider2D> colliders, float deltaTime) {
         currentPairs.clear();
         currentPairSet.clear();
 
@@ -64,6 +80,9 @@ public class PhysicsSystem {
             swapPairBuffers();
             return;
         }
+
+        if (deltaTime > 0f)
+            integrateRigidbodies(colliders, deltaTime);
 
         ensureCapacity(count);
         int frame = ++physicsFrame;
@@ -96,7 +115,7 @@ public class PhysicsSystem {
 
                 CollisionPair pair = new CollisionPair(
                         a, b, ia, ib,
-                        hitNormalX, hitNormalY, hitTime);
+                        hitNormalX, hitNormalY, hitTime, hitPenetration);
                 currentPairs.add(pair);
                 currentPairSet.add(pair);
             }
@@ -104,6 +123,12 @@ public class PhysicsSystem {
 
         // 2. 按场景碰撞体索引排序，保证回调顺序确定
         currentPairs.sort(PAIR_ORDER);
+
+        // 2.5 刚体位置分离与冲量响应
+        for (CollisionPair pair : currentPairs) {
+            if (!pair.a.isTrigger && !pair.b.isTrigger)
+                resolveRigidbodyCollision(pair);
+        }
 
         // 3. 分发 enter / stay
         for (CollisionPair pair : currentPairs) {
@@ -129,6 +154,92 @@ public class PhysicsSystem {
         }
 
         swapPairBuffers();
+    }
+
+    private void integrateRigidbodies(List<BoxCollider2D> colliders, float deltaTime) {
+        for (int i = 0; i < colliders.size(); i++) {
+            BoxCollider2D collider = colliders.get(i);
+            GameObject owner = collider.getOwner();
+            if (owner == null)
+                continue;
+            Rigidbody2D body = owner.getComponentOrNull(Rigidbody2D.class);
+            if (body == null || body.isKinematic)
+                continue;
+            Transform transform = owner.getComponentOrNull(Transform.class);
+            if (transform == null)
+                continue;
+            if (body.useGravity)
+                body.velocity.y += gravityY * body.gravityScale * deltaTime;
+            transform.getWorldPosition(responsePosition);
+            responsePosition.x += body.velocity.x * deltaTime;
+            responsePosition.y += body.velocity.y * deltaTime;
+            transform.setWorldPosition(responsePosition);
+        }
+    }
+
+    private void resolveRigidbodyCollision(CollisionPair pair) {
+        GameObject ownerA = pair.a.getOwner();
+        GameObject ownerB = pair.b.getOwner();
+        if (ownerA == null || ownerB == null)
+            return;
+        Rigidbody2D bodyA = ownerA.getComponentOrNull(Rigidbody2D.class);
+        Rigidbody2D bodyB = ownerB.getComponentOrNull(Rigidbody2D.class);
+        if (bodyA == null && bodyB == null)
+            return;
+
+        float invMassA = bodyA != null ? bodyA.inverseMass() : 0f;
+        float invMassB = bodyB != null ? bodyB.inverseMass() : 0f;
+        float totalInvMass = invMassA + invMassB;
+        if (totalInvMass <= 0f)
+            return;
+
+        float nx = pair.hitNormalX;
+        float ny = pair.hitNormalY;
+
+        // 1. 位置分离（仅处理静态重叠穿透）
+        if (pair.penetration > 0f) {
+            float correction = pair.penetration / totalInvMass;
+            if (invMassA > 0f) {
+                Transform tfA = ownerA.getComponentOrNull(Transform.class);
+                if (tfA != null) {
+                    tfA.getWorldPosition(responsePosition);
+                    responsePosition.x += nx * correction * invMassA;
+                    responsePosition.y += ny * correction * invMassA;
+                    tfA.setWorldPosition(responsePosition);
+                }
+            }
+            if (invMassB > 0f) {
+                Transform tfB = ownerB.getComponentOrNull(Transform.class);
+                if (tfB != null) {
+                    tfB.getWorldPosition(responsePosition);
+                    responsePosition.x -= nx * correction * invMassB;
+                    responsePosition.y -= ny * correction * invMassB;
+                    tfB.setWorldPosition(responsePosition);
+                }
+            }
+        }
+
+        // 2. 法线方向冲量响应
+        float vAx = bodyA != null ? bodyA.velocity.x : 0f;
+        float vAy = bodyA != null ? bodyA.velocity.y : 0f;
+        float vBx = bodyB != null ? bodyB.velocity.x : 0f;
+        float vBy = bodyB != null ? bodyB.velocity.y : 0f;
+        float relativeNormalVelocity = (vAx - vBx) * nx + (vAy - vBy) * ny;
+        if (relativeNormalVelocity >= 0f)
+            return;
+
+        float restitutionA = bodyA != null ? bodyA.restitution : 0f;
+        float restitutionB = bodyB != null ? bodyB.restitution : 0f;
+        float restitution = Math.max(restitutionA, restitutionB);
+        float impulse = -(1f + restitution) * relativeNormalVelocity / totalInvMass;
+        if (bodyA != null && invMassA > 0f) {
+            bodyA.velocity.x += impulse * invMassA * nx;
+            bodyA.velocity.y += impulse * invMassA * ny;
+        }
+        if (bodyB != null && invMassB > 0f) {
+            bodyB.velocity.x -= impulse * invMassB * nx;
+            bodyB.velocity.y -= impulse * invMassB * ny;
+        }
     }
 
     private void dispatchExits() {
@@ -243,8 +354,10 @@ public class PhysicsSystem {
                 hitNormalY = dy >= 0f ? 1f : -1f;
             }
             hitTime = 0f;
+            hitPenetration = overlapX < overlapY ? overlapX : overlapY;
             return true;
         }
+        hitPenetration = 0f;
 
         // 相对运动：a 相对 b 的起点与位移
         float r0x = prevX[ia] - prevX[ib];
