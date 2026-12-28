@@ -11,20 +11,33 @@ import org.joml.Vector3f;
 import org.joml.Vector4f;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 摄像机系统
  * <p>
- * 负责扫描场景中的 Camera 组件、选择活动摄像机、根据窗口尺寸计算投影矩阵与视图矩阵，
- * 并提供屏幕坐标与世界坐标转换。派生矩阵只在系统内部维护，外部通过复制接口读取。
+ * 负责扫描场景中的 Camera 组件、按优先级维护活动摄像机列表、计算每台摄像机矩阵、
+ * 视口区域、视锥平面缓存与坐标转换。派生矩阵只在系统内部维护，外部通过复制接口读取。
  */
 public class CameraSystem {
     private static final Comparator<Camera> PRIORITY_COMPARATOR =
             Comparator.comparingInt(Camera::getPriority).reversed();
 
+    private static class CameraState {
+        final Matrix4f view = new Matrix4f();
+        final Matrix4f projection = new Matrix4f();
+        final Matrix4f viewProjection = new Matrix4f();
+        // 6 个视锥平面，每个平面 4 个分量 (nx, ny, nz, d)
+        final float[] frustumPlanes = new float[24];
+    }
+
     private final List<Camera> cameras = new ArrayList<>();
+    private final List<Camera> activeCamerasView = Collections.unmodifiableList(cameras);
+    private final Map<Camera, CameraState> cameraStates = new IdentityHashMap<>();
     private Camera activeCamera;
 
     private final Matrix4f view = new Matrix4f();
@@ -35,31 +48,36 @@ public class CameraSystem {
     private final Vector3f cameraWorldRotation = new Vector3f();
     private final Quaternionf cameraWorldRotationQuat = new Quaternionf();
 
-    // 临时对象，避免坐标转换时每帧分配
+    // 临时对象，避免坐标转换/视锥提取时每帧分配
     private final Matrix4f inverseViewProjection = new Matrix4f();
     private final Matrix4f tempModel = new Matrix4f();
     private final Vector4f tempNear = new Vector4f();
     private final Vector4f tempFar = new Vector4f();
+    private final Vector4f row0 = new Vector4f();
+    private final Vector4f row1 = new Vector4f();
+    private final Vector4f row2 = new Vector4f();
+    private final Vector4f row3 = new Vector4f();
 
     private int viewportWidth = 800;
     private int viewportHeight = 600;
 
     /**
-     * 设置视口尺寸，并立即刷新当前活动摄像机的投影
+     * 设置视口尺寸，并立即刷新所有摄像机投影
      */
     public void setViewportSize(int width, int height) {
         if (width <= 0 || height <= 0)
             return;
         this.viewportWidth = width;
         this.viewportHeight = height;
-        if (activeCamera != null && activeCamera.getOwner() != null
-                && activeCamera.getOwner().getComponentOrNull(Transform.class) != null) {
-            recalculate(activeCamera);
+        for (Camera camera : cameras) {
+            if (camera.getOwner() != null && camera.getOwner().getComponentOrNull(Transform.class) != null)
+                recalculate(camera);
         }
+        syncActiveMatrices();
     }
 
     /**
-     * 扫描场景摄像机并更新活动摄像机矩阵
+     * 扫描场景摄像机并更新所有摄像机矩阵
      */
     public void update(Scene scene, float deltaTime) {
         cameras.clear();
@@ -74,17 +92,32 @@ public class CameraSystem {
                 follow.update(camera, deltaTime);
             cameras.add(camera);
         }
-        // 优先级高者胜出；相同优先级保持场景顺序
+        // 优先级高者排在前面；相同优先级保持场景顺序
         cameras.sort(PRIORITY_COMPARATOR);
-        activeCamera = cameras.isEmpty() ? null : cameras.get(0);
 
+        // 清理已不存在的摄像机状态
+        cameraStates.keySet().removeIf(camera -> !cameras.contains(camera));
+
+        for (Camera camera : cameras)
+            recalculate(camera);
+
+        activeCamera = cameras.isEmpty() ? null : cameras.get(0);
+        syncActiveMatrices();
+    }
+
+    private void syncActiveMatrices() {
         if (activeCamera == null) {
             view.identity();
             projection.identity();
             viewProjection.identity();
             return;
         }
-        recalculate(activeCamera);
+        CameraState state = cameraStates.get(activeCamera);
+        if (state == null)
+            return;
+        view.set(state.view);
+        projection.set(state.projection);
+        viewProjection.set(state.viewProjection);
     }
 
     /**
@@ -92,13 +125,24 @@ public class CameraSystem {
      */
     public void clear() {
         cameras.clear();
+        cameraStates.clear();
         activeCamera = null;
         view.identity();
         projection.identity();
         viewProjection.identity();
     }
 
+    private CameraState stateOf(Camera camera) {
+        CameraState state = cameraStates.get(camera);
+        if (state == null) {
+            state = new CameraState();
+            cameraStates.put(camera, state);
+        }
+        return state;
+    }
+
     private void recalculate(Camera camera) {
+        CameraState state = stateOf(camera);
         Transform transform = camera.getOwner().getComponent(Transform.class);
         // 摄像机姿态也支持父子层级：先求世界变换
         transform.getModel(cameraWorldMatrix);
@@ -108,13 +152,13 @@ public class CameraSystem {
 
         if (camera.getProjectionType() == Camera.ProjectionType.ORTHOGRAPHIC) {
             float zoom = camera.getZoom();
-            view.identity()
+            state.view.identity()
                     .scale(zoom, zoom, 1f)
                     .rotateZ(-cameraWorldRotation.z)
                     .translate(-cameraWorldPosition.x, -cameraWorldPosition.y, -cameraWorldPosition.z);
 
             if (camera.hasExplicitOrthoBounds()) {
-                projection.identity().ortho(
+                state.projection.identity().ortho(
                         camera.getLeft(), camera.getRight(),
                         camera.getBottom(), camera.getTop(),
                         camera.getOrthoNear(), camera.getOrthoFar());
@@ -122,7 +166,7 @@ public class CameraSystem {
                 float aspect = aspect();
                 float halfHeight = camera.getOrthographicSize();
                 float halfWidth = halfHeight * aspect;
-                projection.identity().ortho(
+                state.projection.identity().ortho(
                         -halfWidth, halfWidth,
                         -halfHeight, halfHeight,
                         -1f, 1f);
@@ -130,19 +174,45 @@ public class CameraSystem {
         } else {
             if (camera.isUseLookAt()) {
                 // JOML 的 lookAt 不会重置已有矩阵，必须先回到单位矩阵
-                view.identity().lookAt(cameraWorldPosition, camera.getLookAtTarget(), camera.getLookAtUp());
+                state.view.identity().lookAt(cameraWorldPosition, camera.getLookAtTarget(), camera.getLookAtUp());
             } else {
                 tempModel.identity()
                         .translate(cameraWorldPosition)
                         .rotateXYZ(cameraWorldRotation);
-                view.set(tempModel).invert();
+                state.view.set(tempModel).invert();
             }
-            projection.identity().perspective(
+            state.projection.identity().perspective(
                     camera.getFovY(), aspect(),
                     camera.getNear(), camera.getFar());
         }
 
-        viewProjection.set(projection).mul(view);
+        state.viewProjection.set(state.projection).mul(state.view);
+        extractFrustumPlanes(state);
+    }
+
+    private void extractFrustumPlanes(CameraState state) {
+        Matrix4f vp = state.viewProjection;
+        vp.getRow(0, row0);
+        vp.getRow(1, row1);
+        vp.getRow(2, row2);
+        vp.getRow(3, row3);
+        float[] p = state.frustumPlanes;
+        // left, right, bottom, top, near, far
+        setPlane(p, 0, row3.x + row0.x, row3.y + row0.y, row3.z + row0.z, row3.w + row0.w);
+        setPlane(p, 1, row3.x - row0.x, row3.y - row0.y, row3.z - row0.z, row3.w - row0.w);
+        setPlane(p, 2, row3.x + row1.x, row3.y + row1.y, row3.z + row1.z, row3.w + row1.w);
+        setPlane(p, 3, row3.x - row1.x, row3.y - row1.y, row3.z - row1.z, row3.w - row1.w);
+        setPlane(p, 4, row3.x + row2.x, row3.y + row2.y, row3.z + row2.z, row3.w + row2.w);
+        setPlane(p, 5, row3.x - row2.x, row3.y - row2.y, row3.z - row2.z, row3.w - row2.w);
+    }
+
+    private static void setPlane(float[] planes, int planeIndex,
+                                 float nx, float ny, float nz, float d) {
+        int i = planeIndex * 4;
+        planes[i] = nx;
+        planes[i + 1] = ny;
+        planes[i + 2] = nz;
+        planes[i + 3] = d;
     }
 
     private float aspect() {
@@ -153,8 +223,22 @@ public class CameraSystem {
         return activeCamera;
     }
 
+    /**
+     * 当前所有启用的摄像机（按优先级从高到低）
+     */
+    public List<Camera> getActiveCameras() {
+        return activeCamerasView;
+    }
+
     public Matrix4f getViewProjection(Matrix4f dest) {
         return dest.set(viewProjection);
+    }
+
+    public Matrix4f getViewProjection(Camera camera, Matrix4f dest) {
+        CameraState state = cameraStates.get(camera);
+        if (state == null)
+            return dest.identity();
+        return dest.set(state.viewProjection);
     }
 
     public Matrix4f getView(Matrix4f dest) {
@@ -166,6 +250,28 @@ public class CameraSystem {
     }
 
     /**
+     * 使用缓存的视锥平面判断 AABB 是否可见
+     */
+    public boolean isBoxVisible(Camera camera,
+                                float minX, float minY, float minZ,
+                                float maxX, float maxY, float maxZ) {
+        CameraState state = cameraStates.get(camera);
+        if (state == null)
+            return false;
+        float[] p = state.frustumPlanes;
+        for (int i = 0; i < 6; i++) {
+            int o = i * 4;
+            float nx = p[o], ny = p[o + 1], nz = p[o + 2], d = p[o + 3];
+            float px = nx >= 0f ? maxX : minX;
+            float py = ny >= 0f ? maxY : minY;
+            float pz = nz >= 0f ? maxZ : minZ;
+            if (nx * px + ny * py + nz * pz + d < 0f)
+                return false;
+        }
+        return true;
+    }
+
+    /**
      * 屏幕坐标转换为世界 z=0 平面上的点
      */
     public Vector3f screenToWorld(double screenX, double screenY) {
@@ -173,14 +279,27 @@ public class CameraSystem {
     }
 
     /**
-     * 屏幕坐标转换为指定 z 平面上的世界坐标点
+     * 屏幕坐标转换为指定 z 平面上的世界坐标点（考虑活动摄像机归一化视口）
      */
     public Vector3f screenToWorld(double screenX, double screenY, float planeZ, Vector3f dest) {
         if (activeCamera == null || viewportWidth <= 0 || viewportHeight <= 0)
             return dest.set(0f, 0f, planeZ);
 
-        float ndcX = (float) (screenX / viewportWidth) * 2f - 1f;
-        float ndcY = 1f - (float) (screenY / viewportHeight) * 2f;
+        float ndcX;
+        float ndcY;
+        float vpX = activeCamera.getViewportX() * viewportWidth;
+        float vpY = activeCamera.getViewportY() * viewportHeight;
+        float vpW = activeCamera.getViewportWidth() * viewportWidth;
+        float vpH = activeCamera.getViewportHeight() * viewportHeight;
+        if (vpW > 0f && vpH > 0f) {
+            double localX = screenX - vpX;
+            double localY = (viewportHeight - screenY) - vpY;
+            ndcX = (float) (localX / vpW) * 2f - 1f;
+            ndcY = (float) (localY / vpH) * 2f - 1f;
+        } else {
+            ndcX = (float) (screenX / viewportWidth) * 2f - 1f;
+            ndcY = 1f - (float) (screenY / viewportHeight) * 2f;
+        }
 
         inverseViewProjection.set(viewProjection).invert();
 
@@ -208,7 +327,7 @@ public class CameraSystem {
     }
 
     /**
-     * 世界坐标转换为屏幕坐标（像素，左上角为原点）
+     * 世界坐标转换为屏幕坐标（像素，左上角为原点，考虑活动摄像机归一化视口）
      */
     public Vector3f worldToScreen(Vector3f world, Vector3f dest) {
         if (activeCamera == null || viewportWidth <= 0 || viewportHeight <= 0)
@@ -219,9 +338,13 @@ public class CameraSystem {
         if (tempNear.w != 0f)
             tempNear.div(tempNear.w);
 
+        float vpX = activeCamera.getViewportX() * viewportWidth;
+        float vpY = activeCamera.getViewportY() * viewportHeight;
+        float vpW = activeCamera.getViewportWidth() * viewportWidth;
+        float vpH = activeCamera.getViewportHeight() * viewportHeight;
         dest.set(
-                (tempNear.x * 0.5f + 0.5f) * viewportWidth,
-                (0.5f - tempNear.y * 0.5f) * viewportHeight,
+                vpX + (tempNear.x * 0.5f + 0.5f) * vpW,
+                viewportHeight - vpY - (tempNear.y * 0.5f + 0.5f) * vpH,
                 tempNear.z * 0.5f + 0.5f);
         return dest;
     }

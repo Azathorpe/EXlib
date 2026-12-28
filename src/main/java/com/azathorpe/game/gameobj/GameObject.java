@@ -11,6 +11,11 @@ import java.util.Optional;
  * 效率不够高时  尝试List -> HashMap
  */
 public class GameObject {
+    /**
+     * 渲染层位掩码（默认 1 << 0），与 Camera.renderMask 配合过滤摄像机渲染内容
+     */
+    public int renderLayer = 1;
+
     GameObject parent;
     List<GameObject> children = new ArrayList<>();
     List<Component> components = new ArrayList<>();

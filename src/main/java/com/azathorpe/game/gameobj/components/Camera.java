@@ -35,6 +35,11 @@ public class Camera extends Component {
     private int priority = 0;
     private boolean enabled = true;
 
+    // 归一化视口（0..1，原点在左下角）
+    float viewportX = 0f, viewportY = 0f, viewportWidth = 1f, viewportHeight = 1f;
+    // 渲染层掩码，默认所有层
+    int renderMask = -1;
+
     // 3D 可选 lookAt 覆盖（默认使用 Transform 的旋转）
     private boolean useLookAt = false;
     private final Vector3f lookAtTarget = new Vector3f();
@@ -173,6 +178,40 @@ public class Camera extends Component {
 
     public boolean isEnabled() {
         return enabled;
+    }
+
+    /**
+     * 设置归一化视口区域（原点在左下角，0..1）
+     */
+    public Camera setViewport(float x, float y, float width, float height) {
+        if (width <= 0f || height <= 0f)
+            throw new IllegalArgumentException("Viewport width/height must be positive");
+        this.viewportX = x;
+        this.viewportY = y;
+        this.viewportWidth = width;
+        this.viewportHeight = height;
+        return this;
+    }
+
+    public Camera setViewportFull() {
+        return setViewport(0f, 0f, 1f, 1f);
+    }
+
+    public float getViewportX() { return viewportX; }
+    public float getViewportY() { return viewportY; }
+    public float getViewportWidth() { return viewportWidth; }
+    public float getViewportHeight() { return viewportHeight; }
+
+    /**
+     * 设置渲染层掩码（位掩码，与 GameObject.renderLayer 按位与非零才渲染）
+     */
+    public Camera setRenderMask(int renderMask) {
+        this.renderMask = renderMask;
+        return this;
+    }
+
+    public int getRenderMask() {
+        return renderMask;
     }
 
     public boolean isUseLookAt() {

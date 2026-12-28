@@ -1,6 +1,7 @@
 package com.azathorpe.game.manage.game;
 
 import com.azathorpe.game.gameobj.components.BoxCollider2D;
+import com.azathorpe.game.gameobj.components.Camera;
 import com.azathorpe.game.gameobj.components.UpdateComponent;
 import com.azathorpe.game.gameobj.GameObject;
 import com.azathorpe.game.gameobj.components.base.Material;
@@ -15,6 +16,8 @@ import com.azathorpe.game.system.ui.uis.UIImage;
 import org.joml.Matrix4f;
 
 import java.util.*;
+
+import static org.lwjgl.opengl.GL11C.*;
 
 /**
  * 场景
@@ -74,42 +77,63 @@ public class Scene {
 
     public void render() {
         // 没有活动摄像机时跳过世界渲染（UI 由 UISystem 独立渲染）
-        if (cameraSystem.getActiveCamera() == null)
+        List<Camera> cameras = cameraSystem.getActiveCameras();
+        if (cameras.isEmpty())
             return;
 
-        // 整个场景共用同一个 view-projection 矩阵
-        cameraSystem.getViewProjection(frameViewProjection);
+        int fbWidth = cameraSystem.getViewportWidth();
+        int fbHeight = cameraSystem.getViewportHeight();
 
-        renderQueue.begin(frameViewProjection);
-        for (GameObject gameObject : gameObjects) {
-            Transform transform = gameObject.getComponentOrNull(Transform.class);
-            Material material = gameObject.getComponentOrNull(Material.class);
-            Mesh mesh = gameObject.getComponentOrNull(Mesh.class);
+        for (Camera camera : cameras) {
+            int vpX = Math.round(camera.getViewportX() * fbWidth);
+            int vpY = Math.round(camera.getViewportY() * fbHeight);
+            int vpW = Math.max(1, Math.round(camera.getViewportWidth() * fbWidth));
+            int vpH = Math.max(1, Math.round(camera.getViewportHeight() * fbHeight));
 
-            // 如果有一个没有的话, 那就不渲染这个物体了
-            if (transform == null || material == null || mesh == null)
-                continue;
+            glViewport(vpX, vpY, vpW, vpH);
+            glEnable(GL_SCISSOR_TEST);
+            glScissor(vpX, vpY, vpW, vpH);
 
-            renderQueue.submit(transform, mesh.getGeometry(), material);
-        }
-        renderQueue.flush();
+            cameraSystem.getViewProjection(camera, frameViewProjection);
+            int renderMask = camera.getRenderMask();
 
-        // 2. 调试层：画所有 collider
-        if (debugEnabled) {
-            if (debugRenderer == null)
-                debugRenderer = new DebugRenderer();
-            Matrix4f mvp = frameViewProjection;   // model = I
-            for (GameObject go : gameObjects) {
-                BoxCollider2D c = go.getComponentOrNull(BoxCollider2D.class);
-                if (c == null)
+            renderQueue.begin(frameViewProjection);
+            for (GameObject gameObject : gameObjects) {
+                if ((gameObject.renderLayer & renderMask) == 0)
                     continue;
-                float r = c.isTrigger ? 0 : 1;   // 触发器绿色，实体红色
-                float g = c.isTrigger ? 1 : 0;
-                debugRenderer.drawBox(c.getCenterX(), c.getCenterY(),
-                        c.halfWidth, c.halfHeight,
-                        mvp, r, g, 0, 1);
+                Transform transform = gameObject.getComponentOrNull(Transform.class);
+                Material material = gameObject.getComponentOrNull(Material.class);
+                Mesh mesh = gameObject.getComponentOrNull(Mesh.class);
+
+                // 如果有一个没有的话, 那就不渲染这个物体了
+                if (transform == null || material == null || mesh == null)
+                    continue;
+
+                renderQueue.submit(transform, mesh.getGeometry(), material);
+            }
+            renderQueue.flush();
+
+            // 调试层：画所有 collider
+            if (debugEnabled) {
+                if (debugRenderer == null)
+                    debugRenderer = new DebugRenderer();
+                Matrix4f mvp = frameViewProjection;   // model = I
+                for (GameObject go : gameObjects) {
+                    BoxCollider2D c = go.getComponentOrNull(BoxCollider2D.class);
+                    if (c == null)
+                        continue;
+                    float r = c.isTrigger ? 0 : 1;   // 触发器绿色，实体红色
+                    float g = c.isTrigger ? 1 : 0;
+                    debugRenderer.drawBox(c.getCenterX(), c.getCenterY(),
+                            c.halfWidth, c.halfHeight,
+                            mvp, r, g, 0, 1);
+                }
             }
         }
+
+        // 恢复全屏视口与裁剪状态，避免影响后续 UI 渲染
+        glDisable(GL_SCISSOR_TEST);
+        glViewport(0, 0, fbWidth, fbHeight);
     }
 
     public void update(Game game) {
