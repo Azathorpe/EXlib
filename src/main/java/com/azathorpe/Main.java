@@ -18,10 +18,7 @@ import com.azathorpe.game.opengl.shader.Program;
 import com.azathorpe.game.opengl.shader.Texture;
 import com.azathorpe.game.opengl.shader.VertexShader;
 import com.azathorpe.game.system.ui.UILayer;
-import com.azathorpe.game.system.ui.uis.UIButton;
-import com.azathorpe.game.system.ui.uis.UIImage;
-import com.azathorpe.game.system.ui.uis.UILabelButton;
-import com.azathorpe.game.system.ui.uis.UIText;
+import com.azathorpe.game.system.ui.uis.*;
 import com.azathorpe.utils.io.ObjectLoader;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
@@ -32,6 +29,7 @@ import org.lwjgl.system.*;
 
 
 import java.nio.*;
+
 import static org.lwjgl.glfw.Callbacks.*;
 import static org.lwjgl.glfw.GLFW.*;
 import static org.lwjgl.opengl.GL11.*;
@@ -115,15 +113,20 @@ public class Main extends Game {
         public void putGameSceneUI(Game game) {
             UILayer layer = new UILayer("123");
 
-            UIImage img = new UIImage(100, 100, 100, 100, new Texture("img/brick.png"));
-            layer.add(img);
-            UIText text = new UIText(100, 100, "Test", game.getFont());
-            layer.add(text);
-            UILabelButton ulb = new UILabelButton(200, 200, 200, 200, game.getFont(), "Click me!!!", new Texture("img/brick.png"));
-            ulb.setOnClick(() -> {
-                System.out.println("ok");
-            });
-            layer.add(ulb);
+            UISlider us = new UISlider(100, 100, 100, 100);
+            us.setRange(0, 1);
+            us.setStep(0);
+            layer.add(us);
+
+//            UIImage img = new UIImage(100, 100, 100, 100, new Texture("img/brick.png"));
+//            layer.add(img);
+//            UIText text = new UIText(100, 100, "Test", game.getFont());
+//            layer.add(text);
+//            UILabelButton ulb = new UILabelButton(200, 200, 200, 200, game.getFont(), "Click me!!!", new Texture("img/brick.png"));
+//            ulb.setOnClick(() -> {
+//                System.out.println("ok");
+//            });
+//            layer.add(ulb);
 
             addSceneUI(layer);
         }
