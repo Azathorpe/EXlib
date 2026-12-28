@@ -135,6 +135,7 @@
 - 键盘回调用 `Input.registerKeyCallBack`（全局）或 `Scene.sceneCallBackRegister`（场景级，场景销毁时自动注销）。
 - 文本输入由 `Input` 的 GLFW char 回调统一收集，经 `UISystem` 填入 `UIInput`，供 `UIInputField` 等控件消费；业务代码不要另设一套字符输入回调与 UI 抢事件。
 - 世界内鼠标交互使用 `BoxCollider2D` / `MouseInteractive` 或 `MousePicker`；UI 交互使用 `UIElement.handleInput`。
+- 鼠标位置、按键状态、拖拽与滚轮统一通过 `Input` 读取：`getMouseX/Y`、`getMousePosition(dest)`、`isMouseButtonDown(button)`、`isMouseDragging(button)`、`getMouseDownPosition`、`getMouseDragDelta`、`consumeScrollDelta(dest)` 或 `registerScrollCallBack(name, handler)`；业务代码不要自行注册 GLFW 鼠标/滚轮回调。
 - 简单原型中直接 `glfwGetKey` 轮询可以保留，但新功能应优先封装进 `Input`，避免业务层散落 GLFW 细节。
 - 不使用已废弃的 `GameInstance` 获取 `Game`，统一通过参数传递。
 
