@@ -154,4 +154,30 @@
         </dependency>
     </dependencies>
 
+    <build>
+        <plugins>
+            <!-- 打包为可被其他项目引用的引擎库：只包含 com.azathorpe 引擎/工具类与引擎运行所需资源 -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-jar-plugin</artifactId>
+                <version>3.4.1</version>
+                <configuration>
+                    <includes>
+                        <include>com/azathorpe/**</include>
+                        <include>font/**</include>
+                        <include>VertexShader/**</include>
+                        <include>FragmentShader/**</include>
+                        <include>shaders/**</include>
+                        <include>img/defaultScene.png</include>
+                    </includes>
+                    <excludes>
+                        <!-- 示例入口不进入库 -->
+                        <exclude>com/azathorpe/Main.class</exclude>
+                        <exclude>com/azathorpe/MainT.class</exclude>
+                    </excludes>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+
 </project>
