@@ -28,8 +28,9 @@ public class Scene {
     private final List<GameObject> gameObjectsView = Collections.unmodifiableList(gameObjects);
     // 等待销毁的物体 会在这帧渲染结束之后销毁
     List<GameObject> disposeObjects = new ArrayList<>();
-    // 每帧复用的碰撞体收集缓冲，避免每帧 new ArrayList
+    // 每帧复用的碰撞体/更新组件收集缓冲，避免每帧 new ArrayList
     private final List<BoxCollider2D> frameColliders = new ArrayList<>();
+    private final List<UpdateComponent> frameUpdateComponents = new ArrayList<>();
     // 物理系统
     private final PhysicsSystem physics = new PhysicsSystem();
     // 摄像机系统：管理场景中的 Camera 组件与活动摄像机矩阵
@@ -112,12 +113,12 @@ public class Scene {
     }
 
     public void update(Game game) {
-        // 向所有GameObject广播操作
-        for (GameObject gameObject : gameObjects) {
-            UpdateComponent updateComponent = gameObject.getComponentOrNull(UpdateComponent.class);
-            if (updateComponent != null)
-                updateComponent.input(game);
-        }
+        // 向所有GameObject的全部UpdateComponent广播操作
+        frameUpdateComponents.clear();
+        for (GameObject gameObject : gameObjects)
+            gameObject.getComponentsInto(UpdateComponent.class, frameUpdateComponents);
+        for (UpdateComponent updateComponent : frameUpdateComponents)
+            updateComponent.input(game);
 
         // 1. 收集所有 BoxCollider2D（复用缓冲，避免每帧分配）
         frameColliders.clear();

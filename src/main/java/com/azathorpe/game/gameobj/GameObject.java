@@ -53,6 +53,16 @@ public class GameObject {
     }
 
     /**
+     * 将指定类型的所有组件收集到目标列表（不分配临时集合）
+     */
+    public <T extends Component> void getComponentsInto(Class<T> componentClass, List<T> dest) {
+        for (Component component : components) {
+            if (componentClass.isInstance(component))
+                dest.add(componentClass.cast(component));
+        }
+    }
+
+    /**
      * 挂载组件
      *
      * @param component 组件实例
