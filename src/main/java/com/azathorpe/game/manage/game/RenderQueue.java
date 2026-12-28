@@ -3,12 +3,15 @@ package com.azathorpe.game.manage.game;
 import com.azathorpe.game.gameobj.components.base.Material;
 import com.azathorpe.game.gameobj.components.base.Transform;
 import com.azathorpe.game.opengl.Geometry;
+import com.azathorpe.game.opengl.VAO;
 import com.azathorpe.game.opengl.VBO;
 import com.azathorpe.game.opengl.VertexAttribPointer;
+import com.azathorpe.game.opengl.VertexFormat;
 import com.azathorpe.game.opengl.shader.Program;
 import com.azathorpe.game.opengl.shader.Texture;
 import com.azathorpe.utils.struct.color.Farbe;
 import org.joml.Matrix4f;
+import org.joml.Vector3f;
 import org.joml.Vector4f;
 import org.lwjgl.system.MemoryStack;
 
@@ -17,42 +20,40 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Deque;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import static org.lwjgl.opengl.GL11C.*;
 import static org.lwjgl.opengl.GL13C.GL_TEXTURE0;
 import static org.lwjgl.opengl.GL13C.glActiveTexture;
+import static org.lwjgl.opengl.GL15C.GL_ARRAY_BUFFER;
+import static org.lwjgl.opengl.GL15C.GL_DYNAMIC_DRAW;
 import static org.lwjgl.opengl.GL20C.*;
 
 /**
  * 场景渲染队列
  * <p>
- * 收集待渲染物体，按 Program → Texture → Geometry 排序减少状态切换；
- * 对相同 Program/Texture/Geometry 且 Program 提供实例化变体的多个物体走 GPU 实例化绘制。
+ * 收集待渲染物体，按 Program → Texture → 合批键排序减少状态切换，并提供三条绘制路径：
+ * 普通索引绘制、GPU 实例化绘制、动态合批绘制。
  */
 class RenderQueue {
-    // 每个实例的数据布局：mat4 model（16 float）+ vec3 color（3 float）
-    private static final int INSTANCE_FLOATS = 19;
-    private static final int INSTANCE_STRIDE = INSTANCE_FLOATS * Float.BYTES;
-    private static final VertexAttribPointer[] INSTANCE_ATTRIBS = {
-            new VertexAttribPointer(2, 4, GL_FLOAT, false, INSTANCE_STRIDE, 0, 1),
-            new VertexAttribPointer(3, 4, GL_FLOAT, false, INSTANCE_STRIDE, 16, 1),
-            new VertexAttribPointer(4, 4, GL_FLOAT, false, INSTANCE_STRIDE, 32, 1),
-            new VertexAttribPointer(5, 4, GL_FLOAT, false, INSTANCE_STRIDE, 48, 1),
-            new VertexAttribPointer(6, 3, GL_FLOAT, false, INSTANCE_STRIDE, 64, 1)
-    };
+    private static final VertexAttribPointer[] INSTANCE_ATTRIBS = VertexFormat.instanceModelColorAttribs();
+    private static final float[] PLACEHOLDER_DATA = {0f};
 
     private static final Comparator<RenderItem> SORT_ORDER = Comparator
             .comparingInt((RenderItem item) -> item.program.getProgramId())
-            .thenComparingInt(item -> item.texture == null ? 0 : item.texture.getTextureId())
-            .thenComparingInt(item -> item.geometry.getVaoId());
+            .thenComparingInt(item -> textureId(item.texture))
+            .thenComparing(item -> item.batchKey);
 
     private final List<RenderItem> items = new ArrayList<>();
     private final Deque<RenderItem> pool = new ArrayDeque<>();
     private final Vector4f tempCorner = new Vector4f();
+    private final Vector3f tempPosition = new Vector3f();
+    private final Map<String, DynamicBatchBuffers> dynamicBatches = new HashMap<>();
 
     private Matrix4f viewProjection;
-    private float[] instanceData = new float[INSTANCE_FLOATS * 64];
+    private float[] instanceData = new float[VertexFormat.INSTANCE_FLOATS * 64];
 
     // 单次 flush 内的 GL 状态缓存
     private int boundProgram = -1;
@@ -100,6 +101,7 @@ class RenderQueue {
         if (items.isEmpty())
             return;
 
+        prepareBatchKeys();
         items.sort(SORT_ORDER);
 
         boundProgram = -1;
@@ -115,27 +117,149 @@ class RenderQueue {
             RenderItem first = items.get(i);
             int programId = first.program.getProgramId();
             int textureId = textureId(first.texture);
-            int vaoId = first.geometry.getVaoId();
 
-            int end = i + 1;
-            while (end < size) {
-                RenderItem next = items.get(end);
+            int blockEnd = i + 1;
+            while (blockEnd < size) {
+                RenderItem next = items.get(blockEnd);
                 if (next.program.getProgramId() != programId
-                        || textureId(next.texture) != textureId
-                        || next.geometry.getVaoId() != vaoId)
+                        || textureId(next.texture) != textureId)
                     break;
-                end++;
+                blockEnd++;
             }
 
-            int count = end - i;
             Program instancedProgram = first.program.getInstancedVariant();
-            if (count > 1 && instancedProgram != null) {
-                drawInstancedGroup(i, count, first.geometry, instancedProgram, first.texture);
+            if (instancedProgram != null) {
+                drawInstancedBlock(i, blockEnd, instancedProgram, first.texture);
             } else {
-                for (int k = i; k < end; k++)
-                    drawItem(items.get(k));
+                drawMixedBlock(i, blockEnd);
             }
-            i = end;
+            i = blockEnd;
+        }
+    }
+
+    /**
+     * 释放动态合批缓冲（由 Scene 销毁时调用）
+     */
+    void dispose() {
+        for (DynamicBatchBuffers batch : dynamicBatches.values())
+            batch.dispose();
+        dynamicBatches.clear();
+        for (RenderItem item : items)
+            pool.push(item);
+        items.clear();
+    }
+
+    /**
+     * 计算每个物体的合批键：有实例化变体的按几何体分组；其余满足条件的按顶点布局分组
+     */
+    private void prepareBatchKeys() {
+        for (RenderItem item : items) {
+            if (item.program.getInstancedVariant() != null) {
+                item.batchable = false;
+                item.batchKey = "g:" + item.geometry.getVaoId();
+                continue;
+            }
+            if (!canDynamicBatch(item)) {
+                item.batchable = false;
+                item.batchKey = "g:" + item.geometry.getVaoId();
+                continue;
+            }
+            item.batchable = true;
+            item.layoutKey = computeLayoutKey(item.geometry);
+            String key = item.layoutKey;
+            // 使用 baseColor 纯色材质时，颜色不同的物体不能合并
+            if (item.texture == null && item.program.getUniformLocation("baseColor") >= 0) {
+                Farbe c = item.color;
+                key += "|c:" + c.r + "," + c.g + "," + c.b;
+            }
+            item.batchKey = key;
+        }
+    }
+
+    /**
+     * 动态合批条件：无 MODEL uniform、无 EBO、每个 VBO 只含一个紧密排列的 float 属性且保留 CPU 数据
+     */
+    private boolean canDynamicBatch(RenderItem item) {
+        Program program = item.program;
+        if (program.getUniformLocation("MODEL") >= 0)
+            return false;
+
+        Geometry geometry = item.geometry;
+        if (geometry.getEbo() != null || geometry.getVbos().isEmpty())
+            return false;
+
+        boolean hasPosition = false;
+        for (VBO vbo : geometry.getVbos()) {
+            float[] data = vbo.getCpuData();
+            if (data == null)
+                return false;
+            List<VertexAttribPointer> vaps = vbo.getVap();
+            if (vaps.size() != 1)
+                return false;
+            VertexAttribPointer vap = vaps.get(0);
+            if (vap.getType() != GL_FLOAT || vap.getStride() != 0
+                    || vap.getOffset() != 0 || vap.getDivisor() != 0)
+                return false;
+            if (data.length % vap.getSize() != 0)
+                return false;
+            if (vap.getIndex() == VertexFormat.POSITION && vap.getSize() >= 3)
+                hasPosition = true;
+        }
+        return hasPosition;
+    }
+
+    private String computeLayoutKey(Geometry geometry) {
+        StringBuilder sb = new StringBuilder();
+        sb.append(geometry.getPrimitive());
+        for (VBO vbo : geometry.getVbos()) {
+            VertexAttribPointer vap = vbo.getVap().get(0);
+            sb.append('|').append(vap.getIndex()).append(',').append(vap.getSize());
+        }
+        return sb.toString();
+    }
+
+    /**
+     * 绘制同一 Program+Texture 的实例化程序分组（按几何体再分组）
+     */
+    private void drawInstancedBlock(int start, int end, Program instancedProgram, Texture texture) {
+        int k = start;
+        while (k < end) {
+            Geometry geometry = items.get(k).geometry;
+            int groupEnd = k + 1;
+            while (groupEnd < end && items.get(groupEnd).geometry.getVaoId() == geometry.getVaoId())
+                groupEnd++;
+            int count = groupEnd - k;
+            if (count > 1)
+                drawInstancedGroup(k, count, geometry, instancedProgram, texture);
+            else
+                drawItem(items.get(k));
+            k = groupEnd;
+        }
+    }
+
+    /**
+     * 绘制同一 Program+Texture 的非实例化分组（可动态合批的按布局分组）
+     */
+    private void drawMixedBlock(int start, int end) {
+        int k = start;
+        while (k < end) {
+            RenderItem item = items.get(k);
+            if (!item.batchable) {
+                drawItem(item);
+                k++;
+                continue;
+            }
+            int groupEnd = k + 1;
+            while (groupEnd < end
+                    && items.get(groupEnd).batchable
+                    && items.get(groupEnd).batchKey.equals(item.batchKey))
+                groupEnd++;
+            int count = groupEnd - k;
+            if (count > 1)
+                drawDynamicBatchGroup(k, count);
+            else
+                drawItem(item);
+            k = groupEnd;
         }
     }
 
@@ -190,12 +314,12 @@ class RenderQueue {
             uploadMatrix(instancedProgram.getUniformLocation("MVP"), viewProjection);
         applyMaterial(instancedProgram, texture, items.get(start).color);
 
-        int floatsNeeded = count * INSTANCE_FLOATS;
+        int floatsNeeded = count * VertexFormat.INSTANCE_FLOATS;
         if (instanceData.length < floatsNeeded)
             instanceData = new float[floatsNeeded * 2];
         for (int k = 0; k < count; k++) {
             RenderItem item = items.get(start + k);
-            int offset = k * INSTANCE_FLOATS;
+            int offset = k * VertexFormat.INSTANCE_FLOATS;
             item.model.get(instanceData, offset);
             Farbe color = item.color;
             instanceData[offset + 16] = color.r;
@@ -206,6 +330,85 @@ class RenderQueue {
         VBO instanceVBO = geometry.ensureInstanceBuffer(INSTANCE_ATTRIBS);
         instanceVBO.updateData(instanceData, floatsNeeded);
         geometry.drawInstanced(count);
+    }
+
+    /**
+     * 动态合批绘制：把多个物体的顶点按模型矩阵烘焙到 CPU 动态 VBO，一次 glDrawArrays 完成
+     */
+    private void drawDynamicBatchGroup(int start, int count) {
+        RenderItem first = items.get(start);
+        Geometry firstGeometry = first.geometry;
+        DynamicBatchBuffers batch = dynamicBatches.get(first.layoutKey);
+        if (batch == null) {
+            batch = createDynamicBatch(firstGeometry);
+            dynamicBatches.put(first.layoutKey, batch);
+        }
+
+        Program program = first.program;
+        bindProgram(program);
+        applyMaterial(program, first.texture, first.color);
+        uploadMatrix(program.getUniformLocation("MVP"), viewProjection);
+
+        int totalVertices = 0;
+        for (int k = 0; k < count; k++)
+            totalVertices += items.get(start + k).geometry.getVertexCount();
+        if (totalVertices == 0)
+            return;
+
+        for (int stream = 0; stream < batch.vaps.size(); stream++) {
+            VertexAttribPointer vap = batch.vaps.get(stream);
+            int components = vap.getSize();
+            boolean isPosition = vap.getIndex() == VertexFormat.POSITION;
+            float[] out = batch.getStreamData(stream, totalVertices * components);
+            int offset = 0;
+
+            for (int k = 0; k < count; k++) {
+                RenderItem item = items.get(start + k);
+                Geometry geometry = item.geometry;
+                float[] src = geometry.getVbos().get(stream).getCpuData();
+                int vertexCount = geometry.getVertexCount();
+                if (isPosition) {
+                    for (int v = 0; v < vertexCount; v++) {
+                        int srcOffset = v * components;
+                        tempPosition.set(src[srcOffset], src[srcOffset + 1],
+                                components > 2 ? src[srcOffset + 2] : 0f);
+                        item.model.transformPosition(tempPosition);
+                        out[offset] = tempPosition.x;
+                        out[offset + 1] = tempPosition.y;
+                        if (components > 2)
+                            out[offset + 2] = tempPosition.z;
+                        offset += components;
+                    }
+                } else {
+                    int floats = vertexCount * components;
+                    System.arraycopy(src, 0, out, offset, floats);
+                    offset += floats;
+                }
+            }
+            batch.vbos.get(stream).updateData(out, totalVertices * components);
+        }
+
+        batch.vao.bindVAO();
+        glDrawArrays(firstGeometry.getPrimitive(), 0, totalVertices);
+        batch.vao.unbindVAO();
+    }
+
+    private DynamicBatchBuffers createDynamicBatch(Geometry geometry) {
+        DynamicBatchBuffers batch = new DynamicBatchBuffers();
+        batch.vao.bindVAO();
+        for (VBO source : geometry.getVbos()) {
+            VertexAttribPointer vap = source.getVap().get(0);
+            VBO dynamicVBO = new VBO(GL_ARRAY_BUFFER, GL_DYNAMIC_DRAW);
+            dynamicVBO.updateData(PLACEHOLDER_DATA, 1);
+            dynamicVBO.bindVBO();
+            glEnableVertexAttribArray(vap.getIndex());
+            vap.apply();
+            dynamicVBO.unbindVBO();
+            batch.vbos.add(dynamicVBO);
+            batch.vaps.add(vap);
+        }
+        batch.vao.unbindVAO();
+        return batch;
     }
 
     /**
@@ -284,5 +487,29 @@ class RenderQueue {
 
     private static int textureId(Texture texture) {
         return texture == null ? 0 : texture.getTextureId();
+    }
+
+    /**
+     * 同一顶点布局复用的动态合批 GPU 缓冲
+     */
+    private static final class DynamicBatchBuffers {
+        final VAO vao = new VAO();
+        final List<VBO> vbos = new ArrayList<>();
+        final List<VertexAttribPointer> vaps = new ArrayList<>();
+        private float[][] streamData;
+
+        float[] getStreamData(int stream, int needed) {
+            if (streamData == null)
+                streamData = new float[vaps.size()][];
+            if (streamData[stream] == null || streamData[stream].length < needed)
+                streamData[stream] = new float[needed];
+            return streamData[stream];
+        }
+
+        void dispose() {
+            for (VBO vbo : vbos)
+                vbo.deleteVBO();
+            vao.deleteVAO();
+        }
     }
 }

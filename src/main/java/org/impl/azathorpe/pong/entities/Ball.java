@@ -8,10 +8,9 @@ import com.azathorpe.game.gameobj.components.BoxCollider2D;
 import com.azathorpe.game.gameobj.components.UpdateComponent;
 import com.azathorpe.game.manage.game.Game;
 import com.azathorpe.game.opengl.VBO;
-import com.azathorpe.game.opengl.VertexAttribPointer;
-import com.azathorpe.game.opengl.shader.FragmentShader;
+import com.azathorpe.game.opengl.VertexFormat;
 import com.azathorpe.game.opengl.shader.Program;
-import com.azathorpe.game.opengl.shader.VertexShader;
+import com.azathorpe.game.opengl.shader.ProgramCache;
 import org.impl.azathorpe.pong.scene.FinishScene;
 import org.joml.Vector3f;
 
@@ -25,6 +24,10 @@ import static org.lwjgl.opengl.GL15C.GL_ARRAY_BUFFER;
 import static org.lwjgl.opengl.GL15C.GL_STATIC_DRAW;
 
 public class Ball extends GameObject {
+    private static final Program PROGRAM = ProgramCache.getOrCreate(
+            "shaders/vertex_noTexture.GLSL",
+            "shaders/frag_noTexture.GLSL");
+
     Random rand = new Random();
     Vector3f direction = new Vector3f(1, rand.nextFloat(1), 0);
     float ballSpeed = 0.01f;
@@ -103,18 +106,11 @@ public class Ball extends GameObject {
 
         this.addComponent(new Mesh(
                 vertex.length / 3,
-                new VBO(GL_ARRAY_BUFFER, vertex, GL_STATIC_DRAW,
-                        new VertexAttribPointer(0, 3, GL_FLOAT, false, 0, 0)
-                ),
-                new VBO(GL_ARRAY_BUFFER, colorVertex, GL_STATIC_DRAW,
-                        new VertexAttribPointer(1, 3, GL_FLOAT, false, 0, 0))
+                new VBO(GL_ARRAY_BUFFER, vertex, GL_STATIC_DRAW, VertexFormat.position3()),
+                new VBO(GL_ARRAY_BUFFER, colorVertex, GL_STATIC_DRAW, VertexFormat.color3())
         ));
 
-        this.addComponent(new Material(
-                new Program(
-                        new VertexShader("shaders/vertex_noTexture.GLSL"),
-                        new FragmentShader("shaders/frag_noTexture.GLSL")
-                )));
+        this.addComponent(new Material(PROGRAM));
 
         this.addComponent(new Transform());
 

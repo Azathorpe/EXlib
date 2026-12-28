@@ -21,6 +21,7 @@ public class DebugRenderer {
     private final int vbo;
     private final int mvpLoc;
     private final int colorLoc;
+    private boolean closed = false;
     private static final int MAX_VERTICES = 4;   // 一个矩形 4 个顶点
 
     public DebugRenderer() {
@@ -72,6 +73,9 @@ public class DebugRenderer {
     }
 
     public void close() {
+        if (closed)
+            return;
+        closed = true;
         glDeleteBuffers(vbo);
         glDeleteVertexArrays(vao);
         glDeleteProgram(program.getProgramId());

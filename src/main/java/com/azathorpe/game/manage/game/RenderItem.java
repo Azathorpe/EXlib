@@ -17,4 +17,9 @@ class RenderItem {
     Program program;
     Texture texture;
     Farbe color;
+
+    // 动态合批相关（每帧排序前计算）
+    boolean batchable;
+    String layoutKey;
+    String batchKey;
 }

@@ -7,10 +7,10 @@ import static org.lwjgl.opengl.GL15C.GL_STATIC_DRAW;
 /**
  * 常用共享几何体工厂
  * <p>
- * 工厂返回的 {@link Geometry} 由引擎缓存并复用，调用方不要释放。
+ * 工厂返回的 {@link Geometry} 由 {@link GeometryCache} 缓存并统一释放，调用方不要释放。
  */
 public final class MeshFactory {
-    private static Geometry quad;
+    private static final String QUAD_KEY = "mesh:quad";
 
     private MeshFactory() {
     }
@@ -20,8 +20,8 @@ public final class MeshFactory {
      * <p>
      * 顶点属性：location 0 为 vec3 位置，location 1 为 vec2 UV。
      */
-    public static synchronized Geometry quad() {
-        if (quad == null) {
+    public static Geometry quad() {
+        return GeometryCache.getOrCreate(QUAD_KEY, () -> {
             float[] positions = {
                     -0.5f, -0.5f, 0f,
                     0.5f, -0.5f, 0f,
@@ -39,24 +39,21 @@ public final class MeshFactory {
                     0, 2, 3
             };
 
-            quad = new Geometry(4,
+            Geometry quad = new Geometry(4,
                     new EBO(indices),
                     new VBO(GL_ARRAY_BUFFER, positions, GL_STATIC_DRAW,
-                            new VertexAttribPointer(0, 3, GL_FLOAT, false, 0, 0)),
+                            VertexFormat.position3()),
                     new VBO(GL_ARRAY_BUFFER, uvs, GL_STATIC_DRAW,
-                            new VertexAttribPointer(1, 2, GL_FLOAT, false, 0, 0)));
+                            VertexFormat.texCoord2()));
             quad.setBounds2D(-0.5f, -0.5f, 0.5f, 0.5f);
-        }
-        return quad;
+            return quad;
+        });
     }
 
     /**
-     * 释放共享几何体（通常在程序退出时调用）
+     * 释放全部共享几何体（通常在程序退出时调用）
      */
-    public static synchronized void disposeShared() {
-        if (quad != null) {
-            quad.dispose();
-            quad = null;
-        }
+    public static void disposeShared() {
+        GeometryCache.disposeAll();
     }
 }

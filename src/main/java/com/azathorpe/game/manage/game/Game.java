@@ -1,7 +1,10 @@
 package com.azathorpe.game.manage.game;
 
 import com.azathorpe.game.gameobj.GameObject;
+import com.azathorpe.game.opengl.GeometryCache;
+import com.azathorpe.game.opengl.shader.ProgramCache;
 import com.azathorpe.game.system.ui.UISystem;
+import com.azathorpe.utils.io.TextureLoader;
 import com.azathorpe.game.system.ui.debug.DebugUI;
 import com.azathorpe.game.system.ui.font.Font;
 import org.lwjgl.opengl.GL;
@@ -141,9 +144,22 @@ public abstract class Game extends GameObject implements IGame {
 
     @Override
     public void quit() {
-        if (font != null) font.dispose();
+        // 先释放当前场景持有的资源，再统一释放共享缓存与全局渲染资源
+        Scene scene = getCurrentScene();
+        if (scene != null)
+            scene.dispose(this);
+        if (font != null) {
+            font.dispose();
+            font = null;
+        }
         uiSystem.dispose();
-        if (debugUI != null) debugUI.dispose();
+        if (debugUI != null) {
+            debugUI.dispose();
+            debugUI = null;
+        }
+        GeometryCache.disposeAll();
+        ProgramCache.clear();
+        TextureLoader.disposeAll();
         window.quit();
     }
 

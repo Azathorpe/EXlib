@@ -6,10 +6,9 @@ import com.azathorpe.game.gameobj.components.base.Mesh;
 import com.azathorpe.game.gameobj.components.base.Transform;
 import com.azathorpe.game.gameobj.components.BoxCollider2D;
 import com.azathorpe.game.opengl.VBO;
-import com.azathorpe.game.opengl.VertexAttribPointer;
-import com.azathorpe.game.opengl.shader.FragmentShader;
+import com.azathorpe.game.opengl.VertexFormat;
 import com.azathorpe.game.opengl.shader.Program;
-import com.azathorpe.game.opengl.shader.VertexShader;
+import com.azathorpe.game.opengl.shader.ProgramCache;
 import com.azathorpe.utils.struct.color.Farbe;
 import com.azathorpe.utils.struct.color.FarbeN;
 
@@ -18,6 +17,10 @@ import static org.lwjgl.opengl.GL15C.GL_ARRAY_BUFFER;
 import static org.lwjgl.opengl.GL15C.GL_STATIC_DRAW;
 
 public class Paddle extends GameObject {
+    private static final Program PROGRAM = ProgramCache.getOrCreate(
+            "shaders/vertex_noTexture.GLSL",
+            "shaders/frag_noTexture.GLSL");
+
     float[] vertex = new float[]{
             // Upper Right
             0.01f, 0.1f, 0f,
@@ -53,22 +56,11 @@ public class Paddle extends GameObject {
 
         this.addComponent(new Mesh(
                 vertex.length / 3,
-                new VBO(
-                        GL_ARRAY_BUFFER, vertex, GL_STATIC_DRAW,
-                        new VertexAttribPointer(0, 3, GL_FLOAT, false, 0, 0)
-                ),
-                new VBO(
-                        GL_ARRAY_BUFFER, this.color, GL_STATIC_DRAW,
-                        new VertexAttribPointer(1, 3, GL_FLOAT, false, 0, 0)
-                )
+                new VBO(GL_ARRAY_BUFFER, vertex, GL_STATIC_DRAW, VertexFormat.position3()),
+                new VBO(GL_ARRAY_BUFFER, this.color, GL_STATIC_DRAW, VertexFormat.color3())
         ));
 
-        this.addComponent(new Material(
-                new Program(
-                        new VertexShader("shaders/vertex_noTexture.GLSL"),
-                        new FragmentShader("shaders/frag_noTexture.GLSL")
-                )
-        ));
+        this.addComponent(new Material(PROGRAM));
 
         this.addComponent(new Transform(), Transform.class).scale.set(2, 2, 0);
 

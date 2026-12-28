@@ -5,12 +5,13 @@ import com.azathorpe.game.gameobj.components.BoxCollider2D;
 import com.azathorpe.game.gameobj.components.base.Material;
 import com.azathorpe.game.gameobj.components.base.Mesh;
 import com.azathorpe.game.gameobj.components.base.Transform;
+import com.azathorpe.game.opengl.Geometry;
+import com.azathorpe.game.opengl.GeometryCache;
 import com.azathorpe.game.opengl.VBO;
-import com.azathorpe.game.opengl.VertexAttribPointer;
-import com.azathorpe.game.opengl.shader.FragmentShader;
+import com.azathorpe.game.opengl.VertexFormat;
 import com.azathorpe.game.opengl.shader.Program;
+import com.azathorpe.game.opengl.shader.ProgramCache;
 import com.azathorpe.game.opengl.shader.Texture;
-import com.azathorpe.game.opengl.shader.VertexShader;
 
 import java.util.Random;
 
@@ -19,9 +20,11 @@ import static org.lwjgl.opengl.GL15C.GL_ARRAY_BUFFER;
 import static org.lwjgl.opengl.GL15C.GL_STATIC_DRAW;
 
 public class Obstacle extends GameObject {
-    Random rand = new Random();
+    private static final Program PROGRAM = ProgramCache.getOrCreate(
+            "shaders/vertex_v2.GLSL",
+            "shaders/frag.GLSL");
 
-    public Obstacle() {
+    private static final Geometry OBSTACLE_GEOMETRY = GeometryCache.getOrCreate("pong:obstacle", () -> {
         float[] vertex = {
                 -1.0f, -1.0f, 0.0f,
                 1.0f, -1.0f, 0.0f,
@@ -43,21 +46,16 @@ public class Obstacle extends GameObject {
                 0.0f, 1.0f
         };
 
-        this.addComponent(new Mesh(
-                vertex.length / 3,
-                new VBO(GL_ARRAY_BUFFER, vertex, GL_STATIC_DRAW,
-                        new VertexAttribPointer(0, 3, GL_FLOAT, false, 0, 0)),
-                new VBO(GL_ARRAY_BUFFER, uv, GL_STATIC_DRAW,
-                        new VertexAttribPointer(1, 2, GL_FLOAT, false, 0, 0))
-        ));
+        return new Geometry(6,
+                new VBO(GL_ARRAY_BUFFER, vertex, GL_STATIC_DRAW, VertexFormat.position3()),
+                new VBO(GL_ARRAY_BUFFER, uv, GL_STATIC_DRAW, VertexFormat.texCoord2()));
+    });
 
-        this.addComponent(new Material(
-                new Program(
-                        new VertexShader("shaders/vertex_v2.GLSL"),
-                        new FragmentShader("shaders/frag.GLSL")
-                ),
-                new Texture("img/brick.png")
-        ));
+    Random rand = new Random();
+
+    public Obstacle() {
+        this.addComponent(new Mesh(OBSTACLE_GEOMETRY));
+        this.addComponent(new Material(PROGRAM, new Texture("img/brick.png")));
 
         float randOfX = rand.nextFloat(0.2f), randOfY = rand.nextFloat(0.1f);
         float randOfPX = rand.nextFloat(2.0f) - 1.0f, randOfPY = rand.nextFloat(2.0f) - 1.0f;

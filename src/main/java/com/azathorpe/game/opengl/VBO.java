@@ -15,6 +15,8 @@ public class VBO {
     private final int id;
     private final int target;
     private final int usage;
+    // 构造时保留的 CPU 端顶点数据（用于动态合批）；动态缓冲或 FloatBuffer 构造时为 null
+    private final float[] cpuData;
     // 动态上传时复用的直接缓冲，避免重复分配
     private FloatBuffer stagingBuffer;
 
@@ -40,6 +42,7 @@ public class VBO {
         id = glGenBuffers();
         this.target = target;
         this.usage = usage;
+        this.cpuData = vertex;
         this.vap = List.of(vap);
         bindVBO();
         glBufferData(target, vertex, usage);
@@ -62,6 +65,7 @@ public class VBO {
         id = glGenBuffers();
         this.target = target;
         this.usage = usage;
+        this.cpuData = null;
         this.vap = List.of(vap);
         bindVBO();
         // 在上传数据前绑定VBO
@@ -80,6 +84,7 @@ public class VBO {
         this.id = glGenBuffers();
         this.target = target;
         this.usage = usage;
+        this.cpuData = null;
     }
 
     /**
@@ -132,5 +137,12 @@ public class VBO {
 
     public List<VertexAttribPointer> getVap() {
         return vap;
+    }
+
+    /**
+     * 构造时传入的 CPU 端顶点数据；动态缓冲或 FloatBuffer 构造时为 null
+     */
+    public float[] getCpuData() {
+        return cpuData;
     }
 }

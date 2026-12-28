@@ -6,7 +6,9 @@ import org.lwjgl.system.MemoryStack;
 import java.nio.ByteBuffer;
 import java.nio.IntBuffer;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 
 import static org.lwjgl.opengl.GL11C.*;
 import static org.lwjgl.opengl.GL12C.GL_CLAMP_TO_EDGE;
@@ -84,6 +86,22 @@ public class TextureLoader {
 
         defaultTextureId = tex;
         return tex;
+    }
+
+    /**
+     * 释放全部缓存纹理与默认纹理（程序退出时调用）
+     */
+    public static void disposeAll() {
+        Set<Integer> deleted = new HashSet<>();
+        for (Integer id : textureCache.values()) {
+            if (id != null && deleted.add(id))
+                glDeleteTextures(id);
+        }
+        textureCache.clear();
+        if (defaultTextureId != 0) {
+            glDeleteTextures(defaultTextureId);
+            defaultTextureId = 0;
+        }
     }
 
     /**

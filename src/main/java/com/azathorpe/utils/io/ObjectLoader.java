@@ -4,12 +4,13 @@ import com.azathorpe.game.gameobj.GameObject;
 import com.azathorpe.game.gameobj.components.base.Material;
 import com.azathorpe.game.gameobj.components.base.Mesh;
 import com.azathorpe.game.gameobj.components.base.Transform;
+import com.azathorpe.game.opengl.Geometry;
+import com.azathorpe.game.opengl.GeometryCache;
 import com.azathorpe.game.opengl.VBO;
-import com.azathorpe.game.opengl.VertexAttribPointer;
-import com.azathorpe.game.opengl.shader.FragmentShader;
+import com.azathorpe.game.opengl.VertexFormat;
 import com.azathorpe.game.opengl.shader.Program;
+import com.azathorpe.game.opengl.shader.ProgramCache;
 import com.azathorpe.game.opengl.shader.Texture;
-import com.azathorpe.game.opengl.shader.VertexShader;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -211,38 +212,27 @@ public class ObjectLoader {
     }
 
     public static GameObject loadGameObject(String path, String texturePath, String vertexShaderPath, String fragmentShaderPath) {
-        ObjModel objModel = loadObject(path);
+        Geometry geometry = GeometryCache.getOrCreate("obj:" + Resources.normalize(path), () -> {
+            ObjModel objModel = loadObject(path);
+            return new Geometry(objModel.getVertexCount(),
+                    new VBO(GL_ARRAY_BUFFER, objModel.getVerticesArray(), GL_STATIC_DRAW,
+                            VertexFormat.position3()),
+                    new VBO(GL_ARRAY_BUFFER, objModel.getUvsArray(), GL_STATIC_DRAW,
+                            VertexFormat.texCoord2()),
+                    new VBO(GL_ARRAY_BUFFER, objModel.getNormalsArray(), GL_STATIC_DRAW,
+                            VertexFormat.normal3()));
+        });
 
         GameObject gameObject = new GameObject();
-        gameObject.addComponent(new Mesh(
-                objModel.getVertexCount(),
-                new VBO(GL_ARRAY_BUFFER, objModel.getVerticesArray(), GL_STATIC_DRAW,
-                        new VertexAttribPointer(0, 3, GL_FLOAT, false, 0, 0)),
-                new VBO(GL_ARRAY_BUFFER, objModel.getUvsArray(), GL_STATIC_DRAW,
-                        new VertexAttribPointer(1, 2, GL_FLOAT, false, 0, 0)),
-                new VBO(GL_ARRAY_BUFFER, objModel.getNormalsArray(), GL_STATIC_DRAW,
-                        new VertexAttribPointer(2, 3, GL_FLOAT, false, 0, 0))
-        ));
+        gameObject.addComponent(new Mesh(geometry));
 
+        Program program = ProgramCache.getOrCreate(vertexShaderPath, fragmentShaderPath);
         if (texturePath != null) {
             // 有纹理 就用用户的纹理
-            gameObject.addComponent(new Material(
-                    new Program(
-                            new VertexShader(vertexShaderPath),
-                            new FragmentShader(fragmentShaderPath)
-                    ),
-                    new Texture(texturePath)
-            ));
-        }
-        else {
+            gameObject.addComponent(new Material(program, new Texture(texturePath)));
+        } else {
             // 没有纹理就用紫黑格子
-            gameObject.addComponent(new Material(
-                    new Program(
-                            new VertexShader(vertexShaderPath),
-                            new FragmentShader(fragmentShaderPath)
-                    ),
-                    new Texture()
-            ));
+            gameObject.addComponent(new Material(program, new Texture()));
         }
 
         gameObject.addComponent(new Transform());
@@ -256,56 +246,52 @@ public class ObjectLoader {
      * @return GameObject
      */
     public static GameObject loadGameObject2D(String imagePath) {
-        // 1. 读图片宽高（不解码像素，只读头）
-        int[] size = TextureLoader.getImageSizeSTB(imagePath);
-        int w = size[0], h = size[1];
+        Geometry geometry = GeometryCache.getOrCreate("2d:" + Resources.normalize(imagePath), () -> {
+            // 1. 读图片宽高（不解码像素，只读头）
+            int[] size = TextureLoader.getImageSizeSTB(imagePath);
+            int w = size[0], h = size[1];
 
-        // 2. 矩形顶点（z=0，居中在原点，宽高按像素）
-        float hw = w / 2f, hh = h / 2f;
-        float[] vertices = {
-                -hw, -hh, 0f,   // 左下
-                hw, -hh, 0f,   // 右下
-                -hw,  hh, 0f,   // 左上
-                hw, -hh, 0f,   // 右下
-                hw,  hh, 0f,   // 右上
-                -hw,  hh, 0f    // 左上
-        };
+            // 2. 矩形顶点（z=0，居中在原点，宽高按像素）
+            float hw = w / 2f, hh = h / 2f;
+            float[] vertices = {
+                    -hw, -hh, 0f,   // 左下
+                    hw, -hh, 0f,   // 右下
+                    -hw,  hh, 0f,   // 左上
+                    hw, -hh, 0f,   // 右下
+                    hw,  hh, 0f,   // 右上
+                    -hw,  hh, 0f    // 左上
+            };
 
-        // 3. UV 整图铺满（和顶点顺序一一对应）
-        float[] uvs = {
-                0f, 0f,   // 左下
-                1f, 0f,   // 右下
-                0f, 1f,   // 左上
-                1f, 0f,   // 右下
-                1f, 1f,   // 右上
-                0f, 1f    // 左上
-        };
+            // 3. UV 整图铺满（和顶点顺序一一对应）
+            float[] uvs = {
+                    0f, 0f,   // 左下
+                    1f, 0f,   // 右下
+                    0f, 1f,   // 左上
+                    1f, 0f,   // 右下
+                    1f, 1f,   // 右上
+                    0f, 1f    // 左上
+            };
 
-        // 4. 法线全指向 +Z（2D 平面朝屏幕）
-        float[] normals = {
-                0,0,1, 0,0,1, 0,0,1,
-                0,0,1, 0,0,1, 0,0,1
-        };
+            // 4. 法线全指向 +Z（2D 平面朝屏幕）
+            float[] normals = {
+                    0,0,1, 0,0,1, 0,0,1,
+                    0,0,1, 0,0,1, 0,0,1
+            };
+
+            return new Geometry(6,
+                    new VBO(GL_ARRAY_BUFFER, vertices, GL_STATIC_DRAW, VertexFormat.position3()),
+                    new VBO(GL_ARRAY_BUFFER, uvs, GL_STATIC_DRAW, VertexFormat.texCoord2()),
+                    new VBO(GL_ARRAY_BUFFER, normals, GL_STATIC_DRAW, VertexFormat.normal3()));
+        });
 
         GameObject go = new GameObject();
-        go.addComponent(new Mesh(
-                6,
-                new VBO(GL_ARRAY_BUFFER, vertices, GL_STATIC_DRAW,
-                        new VertexAttribPointer(0, 3, GL_FLOAT, false, 0, 0)),
-                new VBO(GL_ARRAY_BUFFER, uvs, GL_STATIC_DRAW,
-                        new VertexAttribPointer(1, 2, GL_FLOAT, false, 0, 0)),
-                new VBO(GL_ARRAY_BUFFER, normals, GL_STATIC_DRAW,
-                        new VertexAttribPointer(2, 3, GL_FLOAT, false, 0, 0))
-        ));
+        go.addComponent(new Mesh(geometry));
 
         // 5. 材质 + 纹理（用这张图）
         go.addComponent(new Material(
-                new Program(
-                        new VertexShader("VertexShader/MainVertexShader.GLSL"),
-                        new FragmentShader("FragmentShader/MainFragmentShader.GLSL")
-                ),
-                new Texture(imagePath)
-        ));
+                ProgramCache.getOrCreate("VertexShader/MainVertexShader.GLSL",
+                        "FragmentShader/MainFragmentShader.GLSL"),
+                new Texture(imagePath)));
 
         go.addComponent(new Transform());
         return go;

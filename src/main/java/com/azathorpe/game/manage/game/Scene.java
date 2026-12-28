@@ -41,7 +41,7 @@ public class Scene {
 
     // Debug 模式
     boolean debugEnabled;
-    DebugRenderer debugRenderer = new DebugRenderer();
+    DebugRenderer debugRenderer;
 
     public Scene(Game game) {
         this.identifier = UUID.randomUUID().toString();
@@ -79,6 +79,8 @@ public class Scene {
 
         // 2. 调试层：画所有 collider
         if (debugEnabled) {
+            if (debugRenderer == null)
+                debugRenderer = new DebugRenderer();
             Matrix4f mvp = camera.getMVP(new Matrix4f());   // model = I
             for (GameObject go : gameObjects) {
                 go.getComponentSafely(BoxCollider2D.class).ifPresent(c -> {
@@ -119,6 +121,13 @@ public class Scene {
             go.getComponentSafely(Mesh.class).ifPresent(Mesh::dispose);
         for (GameObject go : disposeObjects)
             go.getComponentSafely(Mesh.class).ifPresent(Mesh::dispose);
+
+        // 释放渲染队列动态合批缓冲与调试渲染器
+        renderQueue.dispose();
+        if (debugRenderer != null) {
+            debugRenderer.close();
+            debugRenderer = null;
+        }
 
         // 清除所有物体
         gameObjects.clear();
