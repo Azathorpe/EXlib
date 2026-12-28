@@ -7,51 +7,33 @@ import com.azathorpe.game.gameobj.components.base.Material;
 import com.azathorpe.game.gameobj.components.base.Mesh;
 import com.azathorpe.game.gameobj.components.base.Transform;
 import com.azathorpe.game.manage.game.Game;
-import com.azathorpe.game.opengl.VBO;
-import com.azathorpe.game.opengl.VertexAttribPointer;
-import com.azathorpe.game.opengl.shader.FragmentShader;
+import com.azathorpe.game.opengl.Geometry;
+import com.azathorpe.game.opengl.MeshFactory;
 import com.azathorpe.game.opengl.shader.Program;
-import com.azathorpe.game.opengl.shader.VertexShader;
-import com.azathorpe.utils.struct.color.FarbeN;
-
-import static org.lwjgl.opengl.GL11C.GL_FLOAT;
-import static org.lwjgl.opengl.GL15C.GL_ARRAY_BUFFER;
-import static org.lwjgl.opengl.GL15C.GL_STATIC_DRAW;
+import com.azathorpe.game.opengl.shader.ProgramCache;
 
 public class Item extends GameObject {
     private static final float HALF = 0.03f;   // 掉落物大小
     private static final float FALL_SPEED = 0.008f;
+
+    // 共享几何体与着色器程序
+    private static final Geometry QUAD = MeshFactory.quad();
+    private static final Program PROGRAM = ProgramCache.getOrCreate(
+            "VertexShader/MainVertexShader.GLSL",
+            "FragmentShader/MainFragmentShader.GLSL");
+
     private final ItemType type;
     private boolean collected = false;
 
     public Item(ItemType type) {
         this.type = type;
 
-        // 顶点：小方块
-        float[] vertex = {
-                -HALF, -HALF, 0, HALF, -HALF, 0, -HALF, HALF, 0,
-                HALF, -HALF, 0, HALF, HALF, 0, -HALF, HALF, 0
-        };
-        FarbeN c = type.color.normalize();
-        float[] colors = new float[vertex.length];
-        for (int i = 0; i < colors.length; i += 3) {
-            colors[i] = c.r;
-            colors[i + 1] = c.g;
-            colors[i + 2] = c.b;
-        }
+        addComponent(new Mesh(QUAD));
+        addComponent(new Material(PROGRAM, type.color));
 
-        addComponent(new Mesh(
-                vertex.length / 3,
-                new VBO(GL_ARRAY_BUFFER, vertex, GL_STATIC_DRAW,
-                        new VertexAttribPointer(0, 3, GL_FLOAT, false, 0, 0)),
-                new VBO(GL_ARRAY_BUFFER, colors, GL_STATIC_DRAW,
-                        new VertexAttribPointer(1, 3, GL_FLOAT, false, 0, 0))
-        ));
-        addComponent(new Material(new Program(
-                new VertexShader("VertexShader/MainVertexShader.GLSL"),
-                new FragmentShader("FragmentShader/MainFragmentShader.GLSL")
-        ), type.color));
-        addComponent(new Transform());
+        Transform transform = new Transform();
+        transform.scale.set(HALF * 2f, HALF * 2f, 1f);
+        addComponent(transform);
 
         // 下落 + 越界销毁
         addComponent(new UpdateComponent() {

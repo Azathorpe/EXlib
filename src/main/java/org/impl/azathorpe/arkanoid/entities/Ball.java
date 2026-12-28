@@ -7,11 +7,10 @@ import com.azathorpe.game.gameobj.components.base.Material;
 import com.azathorpe.game.gameobj.components.base.Mesh;
 import com.azathorpe.game.gameobj.components.base.Transform;
 import com.azathorpe.game.manage.game.Game;
-import com.azathorpe.game.opengl.VBO;
-import com.azathorpe.game.opengl.VertexAttribPointer;
-import com.azathorpe.game.opengl.shader.FragmentShader;
+import com.azathorpe.game.opengl.Geometry;
+import com.azathorpe.game.opengl.MeshFactory;
 import com.azathorpe.game.opengl.shader.Program;
-import com.azathorpe.game.opengl.shader.VertexShader;
+import com.azathorpe.game.opengl.shader.ProgramCache;
 import com.azathorpe.utils.struct.color.Farbe;
 import com.azathorpe.utils.struct.color.Pal;
 import org.joml.Vector3f;
@@ -21,11 +20,13 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 
-import static org.lwjgl.opengl.GL11C.GL_FLOAT;
-import static org.lwjgl.opengl.GL15C.GL_ARRAY_BUFFER;
-import static org.lwjgl.opengl.GL15C.GL_STATIC_DRAW;
-
 public class Ball extends GameObject {
+    // 共享几何体与着色器程序
+    private static final Geometry QUAD = MeshFactory.quad();
+    private static final Program PROGRAM = ProgramCache.getOrCreate(
+            "VertexShader/MainVertexShader.GLSL",
+            "FragmentShader/MainFragmentShader.GLSL");
+
     Random rand = new Random();
     Vector3f direction = new Vector3f(0.3f, rand.nextFloat(1) + 0.5f, 0);
     private float ballSpeed = 0.03f;
@@ -94,32 +95,13 @@ public class Ball extends GameObject {
     }
 
     public Ball(float radius, int stacks, int slices, Farbe color) {
-        float[] vertex = generatePositions(radius, stacks, slices);
-        // gen colors
-        float[] colorVertex = new float[vertex.length];
+        this.addComponent(new Mesh(QUAD));
+        this.addComponent(new Material(PROGRAM, color));
 
-        for (int i = 0; i < colorVertex.length; i += 3) {
-            colorVertex[i] = (float) color.r / 255;
-            colorVertex[i + 1] = (float) color.g / 255;
-            colorVertex[i + 2] = (float) color.b / 255;
-        }
-
-        this.addComponent(new Mesh(
-                vertex.length / 3,
-                new VBO(GL_ARRAY_BUFFER, vertex, GL_STATIC_DRAW,
-                        new VertexAttribPointer(0, 3, GL_FLOAT, false, 0, 0)
-                ),
-                new VBO(GL_ARRAY_BUFFER, colorVertex, GL_STATIC_DRAW,
-                        new VertexAttribPointer(1, 3, GL_FLOAT, false, 0, 0))
-        ));
-
-        this.addComponent(new Material(
-                new Program(
-                        new VertexShader("shaders/vertex_noTexture.GLSL"),
-                        new FragmentShader("shaders/frag_noTexture.GLSL")
-                ), color));
-
-        this.addComponent(new Transform());
+        // 单位四边形按半径缩放，保持原有球体半径视觉大小
+        Transform transform = new Transform();
+        transform.scale.set(radius * 2f, radius * 2f, 1f);
+        this.addComponent(transform);
 
         this.addComponent(new UpdateComponent() {
             @Override

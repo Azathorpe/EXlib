@@ -2,6 +2,7 @@ package com.azathorpe.game.opengl;
 
 import static org.lwjgl.opengl.GL11C.GL_FLOAT;
 import static org.lwjgl.opengl.GL20C.glVertexAttribPointer;
+import static org.lwjgl.opengl.GL33C.glVertexAttribDivisor;
 
 public class VertexAttribPointer {
     int index = 0;
@@ -10,6 +11,7 @@ public class VertexAttribPointer {
     boolean normalized = false;
     int stride = 0;
     int offset = 0;
+    int divisor = 0;
 
     public VertexAttribPointer() {
     }
@@ -23,10 +25,27 @@ public class VertexAttribPointer {
         this.offset = offset;
     }
 
+    public VertexAttribPointer(int index, int size, int type, boolean normalized, int stride, int offset, int divisor) {
+        this(index, size, type, normalized, stride, offset);
+        this.divisor = divisor;
+    }
+
+    /**
+     * 绑定 VBO 并设置顶点属性
+     */
     public void set(VBO vbo) {
         vbo.bindVBO();
-        glVertexAttribPointer(index, size, type, normalized, stride, offset);
+        apply();
         vbo.unbindVBO();
+    }
+
+    /**
+     * 在当前已绑定的 VAO 与 VBO 上设置顶点属性
+     */
+    public void apply() {
+        glVertexAttribPointer(index, size, type, normalized, stride, offset);
+        if (divisor != 0)
+            glVertexAttribDivisor(index, divisor);
     }
 
     public int getIndex() {
@@ -75,5 +94,13 @@ public class VertexAttribPointer {
 
     public void setOffset(int offset) {
         this.offset = offset;
+    }
+
+    public int getDivisor() {
+        return divisor;
+    }
+
+    public void setDivisor(int divisor) {
+        this.divisor = divisor;
     }
 }

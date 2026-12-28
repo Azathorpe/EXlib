@@ -1,0 +1,211 @@
+package com.azathorpe.game.opengl;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import static org.lwjgl.opengl.GL11C.GL_TRIANGLES;
+import static org.lwjgl.opengl.GL11C.glDrawArrays;
+import static org.lwjgl.opengl.GL11C.glDrawElements;
+import static org.lwjgl.opengl.GL15C.GL_ARRAY_BUFFER;
+import static org.lwjgl.opengl.GL15C.GL_DYNAMIC_DRAW;
+import static org.lwjgl.opengl.GL20C.glEnableVertexAttribArray;
+import static org.lwjgl.opengl.GL33C.glDrawArraysInstanced;
+import static org.lwjgl.opengl.GL33C.glDrawElementsInstanced;
+
+/**
+ * 几何数据（VAO + 多个 VBO + 可选 EBO）
+ * <p>
+ * 可被多个 {@code Mesh} 组件共享。共享的 {@code Geometry} 不应随单个物体销毁，
+ * 需要由创建者统一调用 {@link #dispose()} 释放。
+ */
+public class Geometry {
+    private final VAO vao;
+    private final List<VBO> vbos = new ArrayList<>();
+    private final EBO ebo;
+    private final int vertexCount;
+
+    private int primitive = GL_TRIANGLES;
+    private boolean disposed = false;
+
+    // 实例数据缓冲（惰性创建并绑定到 VAO，随 Geometry 一起释放）
+    private VBO instanceVBO;
+
+    // 可选的局部空间 2D 包围盒，用于视锥剔除
+    private boolean hasBounds2D = false;
+    private float boundsMinX, boundsMinY, boundsMaxX, boundsMaxY;
+
+    public Geometry(int vertexCount, VBO... vbos) {
+        this(new VAO(), vertexCount, null, vbos);
+    }
+
+    public Geometry(int vertexCount, EBO ebo, VBO... vbos) {
+        this(new VAO(), vertexCount, ebo, vbos);
+    }
+
+    public Geometry(VAO vao, int vertexCount, VBO... vbos) {
+        this(vao, vertexCount, null, vbos);
+    }
+
+    public Geometry(VAO vao, int vertexCount, EBO ebo, VBO... vbos) {
+        this.vao = vao;
+        this.vertexCount = vertexCount;
+        this.ebo = ebo;
+        this.vbos.addAll(List.of(vbos));
+        setup();
+    }
+
+    /**
+     * 绑定 VAO 并配置顶点属性与索引缓冲
+     */
+    private void setup() {
+        vao.bindVAO();
+
+        for (VBO vbo : vbos) {
+            for (VertexAttribPointer vap : vbo.getVap())
+                glEnableVertexAttribArray(vap.getIndex());
+
+            vbo.bindVBO();
+            for (VertexAttribPointer vap : vbo.getVap())
+                vap.apply();
+            vbo.unbindVBO();
+        }
+
+        // EBO 必须在 VAO 绑定期间绑定并上传，之后只解绑 VAO
+        if (ebo != null)
+            ebo.upload();
+
+        vao.unbindVAO();
+    }
+
+    /**
+     * 绘制当前几何体（有索引缓冲时走索引绘制）
+     */
+    public void draw() {
+        vao.bindVAO();
+        if (ebo != null)
+            glDrawElements(primitive, ebo.getIndexCount(), ebo.getIndexType(), 0L);
+        else
+            glDrawArrays(primitive, 0, vertexCount);
+        vao.unbindVAO();
+    }
+
+    /**
+     * 实例化绘制
+     *
+     * @param instanceCount 实例数量
+     */
+    public void drawInstanced(int instanceCount) {
+        vao.bindVAO();
+        if (ebo != null)
+            glDrawElementsInstanced(primitive, ebo.getIndexCount(), ebo.getIndexType(), 0L, instanceCount);
+        else
+            glDrawArraysInstanced(primitive, 0, vertexCount, instanceCount);
+        vao.unbindVAO();
+    }
+
+    /**
+     * 获取或创建实例数据缓冲，并在当前 VAO 上配置实例属性（divisor 由顶点属性决定）
+     * <p>
+     * 创建后实例属性布局固定，后续调用会忽略新的属性描述。
+     *
+     * @param instanceAttribs 实例属性描述
+     * @return 实例数据缓冲
+     */
+    public VBO ensureInstanceBuffer(VertexAttribPointer... instanceAttribs) {
+        if (instanceVBO == null) {
+            instanceVBO = new VBO(GL_ARRAY_BUFFER, GL_DYNAMIC_DRAW);
+            vao.bindVAO();
+            instanceVBO.bindVBO();
+            for (VertexAttribPointer vap : instanceAttribs) {
+                glEnableVertexAttribArray(vap.getIndex());
+                vap.apply();
+            }
+            instanceVBO.unbindVBO();
+            vao.unbindVAO();
+        }
+        return instanceVBO;
+    }
+
+    public VBO getInstanceVBO() {
+        return instanceVBO;
+    }
+
+    /**
+     * 设置局部空间 2D 包围盒，用于渲染前视锥剔除
+     */
+    public void setBounds2D(float minX, float minY, float maxX, float maxY) {
+        this.boundsMinX = minX;
+        this.boundsMinY = minY;
+        this.boundsMaxX = maxX;
+        this.boundsMaxY = maxY;
+        this.hasBounds2D = true;
+    }
+
+    public boolean hasBounds2D() {
+        return hasBounds2D;
+    }
+
+    public float getBoundsMinX() {
+        return boundsMinX;
+    }
+
+    public float getBoundsMinY() {
+        return boundsMinY;
+    }
+
+    public float getBoundsMaxX() {
+        return boundsMaxX;
+    }
+
+    public float getBoundsMaxY() {
+        return boundsMaxY;
+    }
+
+    /**
+     * 释放几何体持有的 GPU 资源（重复调用安全）
+     */
+    public void dispose() {
+        if (disposed)
+            return;
+        for (VBO vbo : vbos)
+            vbo.deleteVBO();
+        if (instanceVBO != null)
+            instanceVBO.deleteVBO();
+        if (ebo != null)
+            ebo.deleteEBO();
+        vao.deleteVAO();
+        disposed = true;
+    }
+
+    public int getVaoId() {
+        return vao.getId();
+    }
+
+    public VAO getVao() {
+        return vao;
+    }
+
+    public List<VBO> getVbos() {
+        return vbos;
+    }
+
+    public EBO getEbo() {
+        return ebo;
+    }
+
+    public int getVertexCount() {
+        return vertexCount;
+    }
+
+    public int getIndexCount() {
+        return ebo == null ? 0 : ebo.getIndexCount();
+    }
+
+    public int getPrimitive() {
+        return primitive;
+    }
+
+    public void setPrimitive(int primitive) {
+        this.primitive = primitive;
+    }
+}

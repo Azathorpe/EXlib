@@ -66,4 +66,8 @@ public class Material extends Component {
     public void setTexture(Texture texture) {
         this.texture = texture;
     }
+
+    public Farbe getDefaultFarbe() {
+        return defaultFarbe;
+    }
 }

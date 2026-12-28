@@ -1,0 +1,20 @@
+package com.azathorpe.game.manage.game;
+
+import com.azathorpe.game.opengl.Geometry;
+import com.azathorpe.game.opengl.shader.Program;
+import com.azathorpe.game.opengl.shader.Texture;
+import com.azathorpe.utils.struct.color.Farbe;
+import org.joml.Matrix4f;
+
+/**
+ * 单个待渲染物体的快照，可复用（由 {@link RenderQueue} 池化）
+ */
+class RenderItem {
+    final Matrix4f model = new Matrix4f();
+    final Matrix4f mvp = new Matrix4f();
+
+    Geometry geometry;
+    Program program;
+    Texture texture;
+    Farbe color;
+}

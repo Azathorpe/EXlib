@@ -13,7 +13,14 @@ public class Transform extends Component {
     public final Vector3f scale    = new Vector3f(1, 1, 1);
 
     public Matrix4f getModel() {
-        return new Matrix4f()
+        return getModel(new Matrix4f());
+    }
+
+    /**
+     * 将模型矩阵写入目标矩阵，避免每帧为每个物体分配新对象
+     */
+    public Matrix4f getModel(Matrix4f dest) {
+        return dest.identity()
                 .translate(position)
                 .rotateXYZ(rotation)
                 .scale(scale);

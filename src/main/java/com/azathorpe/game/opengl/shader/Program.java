@@ -1,6 +1,8 @@
 package com.azathorpe.game.opengl.shader;
 
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Map;
 
 import static org.lwjgl.opengl.GL20C.*;
 
@@ -10,6 +12,10 @@ import static org.lwjgl.opengl.GL20C.*;
 public class Program {
     private ArrayList<Shader> shaderRecord = new ArrayList<>();
     private final int programId;
+    // uniform location 缓存，避免每帧重复查询
+    private final Map<String, Integer> uniformLocations = new HashMap<>();
+    // 实例化渲染使用的着色器变体（null 表示不支持实例化）
+    private Program instancedVariant;
 
     public Program() {
         this.programId = glCreateProgram();
@@ -114,6 +120,14 @@ public class Program {
     }
 
     public int getUniformLocation(String finder) {
-        return glGetUniformLocation(programId, finder);
+        return uniformLocations.computeIfAbsent(finder, name -> glGetUniformLocation(programId, name));
+    }
+
+    public Program getInstancedVariant() {
+        return instancedVariant;
+    }
+
+    public void setInstancedVariant(Program instancedVariant) {
+        this.instancedVariant = instancedVariant;
     }
 }

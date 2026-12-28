@@ -1,5 +1,7 @@
 package com.azathorpe.game.opengl;
 
+import org.lwjgl.BufferUtils;
+
 import java.nio.FloatBuffer;
 import java.util.ArrayList;
 import java.util.List;
@@ -12,6 +14,9 @@ import static org.lwjgl.opengl.GL15C.*;
 public class VBO {
     private final int id;
     private final int target;
+    private final int usage;
+    // 动态上传时复用的直接缓冲，避免重复分配
+    private FloatBuffer stagingBuffer;
 
     /**
      * 设置如何读取参数
@@ -34,6 +39,7 @@ public class VBO {
     public VBO(int target, float[] vertex, int usage, VertexAttribPointer... vap) {
         id = glGenBuffers();
         this.target = target;
+        this.usage = usage;
         this.vap = List.of(vap);
         bindVBO();
         glBufferData(target, vertex, usage);
@@ -55,6 +61,7 @@ public class VBO {
     public VBO(int target, FloatBuffer vertex, int usage, VertexAttribPointer... vap) {
         id = glGenBuffers();
         this.target = target;
+        this.usage = usage;
         this.vap = List.of(vap);
         bindVBO();
         // 在上传数据前绑定VBO
@@ -63,6 +70,35 @@ public class VBO {
         unbindVBO();
     }
 
+    /**
+     * 创建尚未分配存储的动态缓冲，用于后续通过 {@link #updateData(float[], int)} 上传数据
+     *
+     * @param target 缓冲目标，例如 {@link GL15C#GL_ARRAY_BUFFER}
+     * @param usage  使用模式，例如 {@link GL15C#GL_DYNAMIC_DRAW}
+     */
+    public VBO(int target, int usage) {
+        this.id = glGenBuffers();
+        this.target = target;
+        this.usage = usage;
+    }
+
+    /**
+     * 用新数据覆盖整个缓冲内容（沿用创建时的 usage）
+     *
+     * @param data       数据数组
+     * @param floatCount 需要上传的 float 数量（可小于数组长度）
+     */
+    public void updateData(float[] data, int floatCount) {
+        if (stagingBuffer == null || stagingBuffer.capacity() < floatCount)
+            stagingBuffer = BufferUtils.createFloatBuffer(floatCount);
+        stagingBuffer.clear();
+        stagingBuffer.put(data, 0, floatCount);
+        stagingBuffer.flip();
+
+        bindVBO();
+        glBufferData(target, stagingBuffer, usage);
+        unbindVBO();
+    }
 
     public void setVAP() {
         for(VertexAttribPointer vp : vap)

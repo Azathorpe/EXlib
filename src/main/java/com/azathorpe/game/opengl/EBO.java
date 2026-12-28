@@ -1,0 +1,81 @@
+package com.azathorpe.game.opengl;
+
+import static org.lwjgl.opengl.GL11C.GL_UNSIGNED_INT;
+import static org.lwjgl.opengl.GL11C.GL_UNSIGNED_SHORT;
+import static org.lwjgl.opengl.GL15C.*;
+
+/**
+ * 索引缓冲对象（EBO）
+ * <p>
+ * 上传数据必须在目标 VAO 已绑定时调用 {@link #upload()}，否则在 Core Profile 下
+ * 绑定 {@link GL15C#GL_ELEMENT_ARRAY_BUFFER} 会产生无效操作；
+ * 因此不要在 VAO 绑定期间解绑 EBO，否则 VAO 会丢失索引缓冲引用。
+ */
+public class EBO {
+    private final int id;
+    private final int indexCount;
+    private final int indexType;
+    private final int usage;
+    private final int[] intData;
+    private final short[] shortData;
+
+    public EBO(int[] indices) {
+        this(indices, GL_STATIC_DRAW);
+    }
+
+    public EBO(int[] indices, int usage) {
+        this.id = glGenBuffers();
+        this.intData = indices;
+        this.shortData = null;
+        this.indexCount = indices.length;
+        this.indexType = GL_UNSIGNED_INT;
+        this.usage = usage;
+    }
+
+    public EBO(short[] indices) {
+        this(indices, GL_STATIC_DRAW);
+    }
+
+    public EBO(short[] indices, int usage) {
+        this.id = glGenBuffers();
+        this.intData = null;
+        this.shortData = indices;
+        this.indexCount = indices.length;
+        this.indexType = GL_UNSIGNED_SHORT;
+        this.usage = usage;
+    }
+
+    /**
+     * 在已绑定的 VAO 上绑定并上传索引数据
+     */
+    public void upload() {
+        bind();
+        if (intData != null)
+            glBufferData(GL_ELEMENT_ARRAY_BUFFER, intData, usage);
+        else
+            glBufferData(GL_ELEMENT_ARRAY_BUFFER, shortData, usage);
+    }
+
+    /**
+     * 绑定 EBO（需要先绑定所属 VAO）
+     */
+    public void bind() {
+        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, id);
+    }
+
+    public void deleteEBO() {
+        glDeleteBuffers(id);
+    }
+
+    public int getId() {
+        return id;
+    }
+
+    public int getIndexCount() {
+        return indexCount;
+    }
+
+    public int getIndexType() {
+        return indexType;
+    }
+}

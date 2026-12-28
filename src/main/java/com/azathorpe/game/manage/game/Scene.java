@@ -12,15 +12,8 @@ import com.azathorpe.game.system.PhysicsSystem;
 import com.azathorpe.game.system.ui.UILayer;
 import com.azathorpe.game.system.ui.uis.UIImage;
 import org.joml.Matrix4f;
-import org.lwjgl.system.MemoryStack;
 
-import java.nio.FloatBuffer;
 import java.util.*;
-
-import static org.lwjgl.opengl.GL11.GL_TRIANGLES;
-import static org.lwjgl.opengl.GL11.glDrawArrays;
-import static org.lwjgl.opengl.GL20C.*;
-import static org.lwjgl.opengl.GL30C.glBindVertexArray;
 
 /**
  * 场景
@@ -35,6 +28,8 @@ public class Scene {
     List<GameObject> disposeObjects = new ArrayList<>();
     // 物理系统
     private final PhysicsSystem physics = new PhysicsSystem();
+    // 渲染队列：排序、状态缓存、视锥剔除与实例化合批
+    private final RenderQueue renderQueue = new RenderQueue();
 
     // Scene级UI(会随着Scene的生命周期)
     private final List<UILayer> uiLayers = new ArrayList<>();
@@ -65,51 +60,22 @@ public class Scene {
     }
 
     public void render() {
+        // 整个场景共用同一个 view-projection 矩阵
+        Matrix4f viewProjection = new Matrix4f(camera.getProjection()).mul(camera.getView());
+
+        renderQueue.begin(viewProjection);
         for (GameObject gameObject : gameObjects) {
-            Optional<Transform> transform = gameObject.getComponentSafely(Transform.class);
-            Optional<Material> material = gameObject.getComponentSafely(Material.class);
-            Optional<Mesh> mesh = gameObject.getComponentSafely(Mesh.class);
+            Optional<Transform> transformOpt = gameObject.getComponentSafely(Transform.class);
+            Optional<Material> materialOpt = gameObject.getComponentSafely(Material.class);
+            Optional<Mesh> meshOpt = gameObject.getComponentSafely(Mesh.class);
 
             // 如果有一个没有的话, 那就不渲染这个物体了
-            if (!(transform.isPresent() && material.isPresent() && mesh.isPresent()))
+            if (!(transformOpt.isPresent() && materialOpt.isPresent() && meshOpt.isPresent()))
                 continue;
 
-            int programId = gameObject.getComponent(Material.class).getProgram().getProgramId();
-
-            Matrix4f mvp = camera.getMVP(transform.get().getModel());
-            int mvpLocation = glGetUniformLocation(programId, "MVP");
-
-            int modelLoc = glGetUniformLocation(programId, "MODEL");
-            int lightDirLoc = glGetUniformLocation(programId, "uLightDir");
-            int ambientLoc = glGetUniformLocation(programId, "uAmbient");
-
-            // 上传 MODEL（model 矩阵，不含投影/视图）
-            try (MemoryStack stack = MemoryStack.stackPush()) {
-                FloatBuffer buf = stack.mallocFloat(16);
-                Matrix4f model = transform.get().getModel();
-                model.get(buf);
-                glUniformMatrix4fv(modelLoc, false, buf);
-            }
-            glUniform3f(lightDirLoc, -0.5f, -1.0f, -0.3f);   // 光线方向
-            glUniform1f(ambientLoc, 0.8f);                     // 环境光
-
-            // 使用Program & Texture
-            material.get().useMaterial();
-
-            try (MemoryStack stack = MemoryStack.stackPush()) {
-                FloatBuffer buffer = stack.mallocFloat(16);
-                // 将 JOML 的 Matrix4f 数据写入缓冲区
-                // JOML 默认也是列主序，与 OpenGL 兼容
-                mvp.get(buffer);
-                // 上传到 GPU
-                // 参数: 位置, 是否转置(false), 数据缓冲区
-                glUniformMatrix4fv(mvpLocation, false, buffer);
-            }
-
-            glBindVertexArray(mesh.get().getVao().getId());
-            glDrawArrays(GL_TRIANGLES, 0, mesh.get().getVertexCount());
-            glBindVertexArray(0);
+            renderQueue.submit(transformOpt.get(), meshOpt.get().getGeometry(), materialOpt.get());
         }
+        renderQueue.flush();
 
         // 2. 调试层：画所有 collider
         if (debugEnabled) {
@@ -148,8 +114,15 @@ public class Scene {
      * @param game Game
      */
     public void dispose(Game game) {
+        // 释放物体持有的 GPU 资源
+        for (GameObject go : gameObjects)
+            go.getComponentSafely(Mesh.class).ifPresent(Mesh::dispose);
+        for (GameObject go : disposeObjects)
+            go.getComponentSafely(Mesh.class).ifPresent(Mesh::dispose);
+
         // 清除所有物体
         gameObjects.clear();
+        disposeObjects.clear();
 
         // 清除UI
         uiLayers.clear();
@@ -179,6 +152,8 @@ public class Scene {
     }
 
     protected void removeDisposedGameObject() {
+        for (GameObject go : disposeObjects)
+            go.getComponentSafely(Mesh.class).ifPresent(Mesh::dispose);
         gameObjects.removeAll(disposeObjects);
         disposeObjects.clear();
     }
