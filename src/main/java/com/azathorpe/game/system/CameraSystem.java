@@ -207,6 +207,8 @@ public class CameraSystem {
             if (camera.isUseLookAt()) {
                 // JOML 的 lookAt 不会重置已有矩阵，必须先回到单位矩阵
                 state.view.identity().lookAt(cameraWorldPosition, camera.getLookAtTarget(), camera.getLookAtUp());
+                // lookAt 时相机世界朝向由实际视图矩阵反算，保证 forward/up 与音频监听器朝向一致
+                state.view.getNormalizedRotation(cameraWorldRotationQuat).invert();
             } else {
                 tempModel.identity()
                         .translate(cameraWorldPosition)

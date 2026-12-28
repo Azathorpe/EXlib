@@ -234,4 +234,31 @@ public class CameraSystemTest {
         assertEquals(0f, origin.length(), 1e-6f);
         assertEquals(-1f, dir.z, 1e-6f);
     }
+
+    @Test
+    public void lookAtCameraForwardAndUpStaySynchronized() {
+        Scene scene = new Scene(game, "camera-lookat-orient");
+        Transform camTransform = new Transform();
+        camTransform.position.set(0f, 5f, 10f);
+        // Transform 旋转与 lookAt 目标刻意不同，确保使用的是 lookAt 朝向
+        camTransform.rotation.set(0f, 0f, 1.2f);
+        Camera camera = new Camera().setPerspective((float) Math.toRadians(60.0), 0.1f, 100f);
+        camera.lookAt(new Vector3f(0f, 0f, 0f), new Vector3f(0f, 1f, 0f));
+        addCamera(scene, camTransform, camera);
+
+        CameraSystem cs = scene.getCameraSystem();
+        cs.setViewportSize(800, 600);
+        cs.update(scene, 0f);
+
+        Vector3f forward = cs.getActiveCameraForward(new Vector3f());
+        float len = (float) Math.sqrt(125f);
+        assertEquals(0f, forward.x, 1e-4f);
+        assertEquals(-5f / len, forward.y, 1e-4f);
+        assertEquals(-10f / len, forward.z, 1e-4f);
+
+        Vector3f up = cs.getActiveCameraUp(new Vector3f());
+        assertEquals(0f, up.x, 1e-4f);
+        assertEquals(0.8f / (float) Math.sqrt(0.8f), up.y, 1e-4f);
+        assertEquals(-0.4f / (float) Math.sqrt(0.8f), up.z, 1e-4f);
+    }
 }
