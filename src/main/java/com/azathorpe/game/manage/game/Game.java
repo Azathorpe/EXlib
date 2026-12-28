@@ -119,8 +119,7 @@ public abstract class Game extends GameObject implements IGame {
         input.init(window, () -> this);
         // 初始化uiSystem
         uiSystem.init(window, input);
-        debugUI = new DebugUI();
-        debugUI.init(getWindowHandle());
+        // DebugUI/ImGui 延迟到首次开启调试模式时再初始化，避免无 ImGui 原生库的平台启动失败
         // 注册字体（可通过覆写 getFontPath/getFontSize 自定义）
         font = new Font(getFontPath(), getFontSize());
 
@@ -247,6 +246,7 @@ public abstract class Game extends GameObject implements IGame {
                     lastFpsTime = System.nanoTime();
                 }
 
+                ensureDebugUI();
                 debugUI.beginFrame();
                 debugUI.render(fps, tps, drawCalls, getCurrentScene().getGameObjectList().size());
                 debugUI.endFrame();
@@ -263,6 +263,14 @@ public abstract class Game extends GameObject implements IGame {
 
         // 退出游戏 清理资源
         quit();
+    }
+
+    private void ensureDebugUI() {
+        if (debugUI == null) {
+            DebugUI ui = new DebugUI();
+            ui.init(getWindowHandle());
+            debugUI = ui;
+        }
     }
 
     @Override

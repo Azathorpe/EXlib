@@ -92,6 +92,7 @@
 - 3D 定位音源使用 `AudioSystem.playSpatial(...)` 或 `AudioSource.spatial = true`；`Game` 每帧通过 `AudioSystem.updateListener(CameraSystem)` 使用当前活动摄像机的位置/朝向同步 OpenAL 监听器。
 - 音量设置（master/sfx/music/muted）会持久化到用户目录下的 `.azathorpe-lwjgl/audio.properties`，`reloadSettings()` 可在运行时重新加载；不要绕过 `AudioSystem` setter 修改音量而跳过持久化。
 - `Game.quit()` 负责调用 `AudioSystem.shutdown()` 释放 OpenAL source、buffer、context 与 device；业务层不要自行绕过系统释放音频资源。
+- 调试面板 `DebugUI`/ImGui 只在首次开启调试模式时延迟初始化，关闭调试时不得加载 ImGui 原生库；`pom.xml` 通过 Maven os profile 自动切换 LWJGL 与 ImGui 的平台原生库（默认 Linux，Windows/macOS 自动生效），其他平台的使用方需声明对应平台的 LWJGL/ImGui 原生依赖。
 - 资源统一放在 `src/main/resources/` 下，代码中只使用相对 classpath 根的路径，例如：
   - `img/brick.png`、`img/start.png`
   - `font/advent.ttf`

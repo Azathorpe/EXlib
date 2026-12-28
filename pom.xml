@@ -14,9 +14,9 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <!-- 定义 LWJGL 版本，方便统一管理 -->
         <lwjgl.version>3.4.3</lwjgl.version>
-        <!-- 定义原生库平台标识符，Maven 会根据操作系统自动替换 -->
-        <native.target>natives-linux</native.target>
-        <!-- Linux: natives-linux, macOS: natives-macos -->
+        <!-- 原生库平台标识符：默认 Linux，Windows/macOS 由 build 末尾的 os profile 自动覆盖 -->
+        <lwjgl.natives>natives-linux</lwjgl.natives>
+        <imgui.natives>imgui-java-natives-linux</imgui.natives>
     </properties>
 
     <dependencies>
@@ -51,7 +51,7 @@
             <groupId>org.lwjgl</groupId>
             <artifactId>lwjgl</artifactId>
             <version>${lwjgl.version}</version>
-            <classifier>${native.target}</classifier>
+            <classifier>${lwjgl.natives}</classifier>
             <scope>runtime</scope>
         </dependency>
 
@@ -60,7 +60,7 @@
             <groupId>org.lwjgl</groupId>
             <artifactId>lwjgl-glfw</artifactId>
             <version>${lwjgl.version}</version>
-            <classifier>${native.target}</classifier>
+            <classifier>${lwjgl.natives}</classifier>
             <scope>runtime</scope>
         </dependency>
 
@@ -69,7 +69,7 @@
             <groupId>org.lwjgl</groupId>
             <artifactId>lwjgl-opengl</artifactId>
             <version>${lwjgl.version}</version>
-            <classifier>${native.target}</classifier>
+            <classifier>${lwjgl.natives}</classifier>
             <scope>runtime</scope>
         </dependency>
 
@@ -85,7 +85,7 @@
             <groupId>org.lwjgl</groupId>
             <artifactId>lwjgl-stb</artifactId>
             <version>3.4.3</version>
-            <classifier>natives-linux</classifier>
+            <classifier>${lwjgl.natives}</classifier>
             <scope>runtime</scope>
         </dependency>
 
@@ -99,7 +99,7 @@
             <groupId>org.lwjgl</groupId>
             <artifactId>lwjgl-freetype</artifactId>
             <version>3.4.3</version>
-            <classifier>natives-linux</classifier>
+            <classifier>${lwjgl.natives}</classifier>
             <scope>runtime</scope>
         </dependency>
 
@@ -113,7 +113,7 @@
             <groupId>org.lwjgl</groupId>
             <artifactId>lwjgl-openal</artifactId>
             <version>${lwjgl.version}</version>
-            <classifier>${native.target}</classifier>
+            <classifier>${lwjgl.natives}</classifier>
             <scope>runtime</scope>
         </dependency>
         <!-- MP3 解码 -->
@@ -135,7 +135,7 @@
         </dependency>
         <dependency>
             <groupId>io.github.spair</groupId>
-            <artifactId>imgui-java-natives-linux</artifactId>
+            <artifactId>${imgui.natives}</artifactId>
             <version>1.86.11</version>
         </dependency>
         <dependency>
@@ -179,5 +179,34 @@
             </plugin>
         </plugins>
     </build>
+
+    <profiles>
+        <!-- Windows 平台原生库 -->
+        <profile>
+            <id>windows</id>
+            <activation>
+                <os>
+                    <family>windows</family>
+                </os>
+            </activation>
+            <properties>
+                <lwjgl.natives>natives-windows</lwjgl.natives>
+                <imgui.natives>imgui-java-natives-windows</imgui.natives>
+            </properties>
+        </profile>
+        <!-- macOS 平台原生库（Apple Silicon 可用 -Dlwjgl.natives=natives-macos-arm64 等参数覆盖） -->
+        <profile>
+            <id>macos</id>
+            <activation>
+                <os>
+                    <family>mac</family>
+                </os>
+            </activation>
+            <properties>
+                <lwjgl.natives>natives-macos</lwjgl.natives>
+                <imgui.natives>imgui-java-natives-macos</imgui.natives>
+            </properties>
+        </profile>
+    </profiles>
 
 </project>
