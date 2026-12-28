@@ -67,7 +67,7 @@ public abstract class Game extends GameObject implements IGame {
         debugUI = new DebugUI();
         debugUI.init(getWindowHandle());
         // 注册字体
-        font = new Font("/home/azathorpe/Projects/LWJGL/LWJGL_First/src/main/resources/font/advent.ttf", 32);
+        font = new Font("font/advent.ttf", 32);
 
         // 注册一个按键回调 让用户可以开关Debug模式 就用F9
         input.registerKeyCallBack(GLFW_KEY_F9, (game, key, action, mods) -> {

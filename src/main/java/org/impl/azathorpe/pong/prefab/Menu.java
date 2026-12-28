@@ -19,7 +19,7 @@ public class Menu extends Prefab {
 
     @Override
     public void init() {
-        GameObject newGame = ObjectLoader.loadGameObject2D("/home/azathorpe/Projects/LWJGL/LWJGL_First/src/main/resources/img/start.png");
+        GameObject newGame = ObjectLoader.loadGameObject2D("img/start.png");
         addGameObject(newGame);
         newGame.getComponent(Transform.class).position.add(0, 0.3F, 0);
         newGame.addComponent(new BoxCollider2D() {
@@ -37,7 +37,7 @@ public class Menu extends Prefab {
         newGame.getComponent(BoxCollider2D.class)
                 .halfWidth = 0.3F;
 
-        GameObject exitGame = ObjectLoader.loadGameObject2D("/home/azathorpe/Projects/LWJGL/LWJGL_First/src/main/resources/img/quit.png");
+        GameObject exitGame = ObjectLoader.loadGameObject2D("img/quit.png");
         addGameObject(exitGame);
         exitGame.getComponent(Transform.class).position.add(0, -0.3F, 0);
         exitGame.addComponent(new BoxCollider2D() {

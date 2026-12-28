@@ -12,7 +12,6 @@ import com.azathorpe.game.opengl.shader.Program;
 import com.azathorpe.game.opengl.shader.Texture;
 import com.azathorpe.game.opengl.shader.VertexShader;
 
-import java.nio.file.Path;
 import java.util.Random;
 
 import static org.lwjgl.opengl.GL11C.GL_FLOAT;
@@ -54,10 +53,10 @@ public class Obstacle extends GameObject {
 
         this.addComponent(new Material(
                 new Program(
-                        new VertexShader(Path.of("/home/azathorpe/Projects/LWJGL/LWJGL_First/src/main/java/org/impl/azathorpe/pong/resources/vertex_v2.GLSL")),
-                        new FragmentShader(Path.of("/home/azathorpe/Projects/LWJGL/LWJGL_First/src/main/java/org/impl/azathorpe/pong/resources/frag.GLSL"))
+                        new VertexShader("shaders/vertex_v2.GLSL"),
+                        new FragmentShader("shaders/frag.GLSL")
                 ),
-                new Texture("/home/azathorpe/Projects/LWJGL/LWJGL_First/src/main/resources/img/brick.png")
+                new Texture("img/brick.png")
         ));
 
         float randOfX = rand.nextFloat(0.2f), randOfY = rand.nextFloat(0.1f);

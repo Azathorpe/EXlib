@@ -26,7 +26,7 @@ public class MenuScene extends Scene {
         int height = game.getWindow().WINDOW_HEIGHT;
         int width = game.getWindow().WINDOW_WIDTH;
 
-        menu.add(new UIButton((float) width / 2 - 200, (float) height / 3 - 100, 400, 200, new Texture("/home/azathorpe/Projects/LWJGL/LWJGL_First/src/main/resources/img/start.png")) {{
+        menu.add(new UIButton((float) width / 2 - 200, (float) height / 3 - 100, 400, 200, new Texture("img/start.png")) {{
             setOnClick(() -> {
                 // GOTO GAME
                 game.getSceneManager().switchScene(new GameScene(game));
@@ -36,7 +36,7 @@ public class MenuScene extends Scene {
             });
         }});
 
-        menu.add(new UIButton((float) width / 2 - 200, (float) height / 3 + 100, 400, 200, new Texture("/home/azathorpe/Projects/LWJGL/LWJGL_First/src/main/resources/img/quit.png")) {{
+        menu.add(new UIButton((float) width / 2 - 200, (float) height / 3 + 100, 400, 200, new Texture("img/quit.png")) {{
             setOnClick(() -> {
                 glfwSetWindowShouldClose(game.getWindowHandle(), true);
                 System.out.println("EXIT");

@@ -277,10 +277,10 @@ public class Scene {
 //
 //            tips.addComponent(new Material(
 //                    new Program(
-//                            new VertexShader(Path.of("/home/azathorpe/Projects/LWJGL/LWJGL_First/src/main/java/org/impl/azathorpe/pong/resources/vertex_v2.GLSL")),
-//                            new FragmentShader(Path.of("/home/azathorpe/Projects/LWJGL/LWJGL_First/src/main/java/org/impl/azathorpe/pong/resources/frag.GLSL"))
+//                            new VertexShader("shaders/vertex_v2.GLSL"),
+//                            new FragmentShader("shaders/frag.GLSL")
 //                    ),
-//                    new Texture("/home/azathorpe/Projects/LWJGL/LWJGL_First/src/main/resources/img/defaultScene.png")
+//                    new Texture("img/defaultScene.png")
 //            ));
 //
 //            tips.addComponent(new Transform());
@@ -297,7 +297,7 @@ public class Scene {
         public void putGameSceneUI(Game game) {
             UILayer layer = new UILayer("layer");
 
-            UIImage image = new UIImage(0, 0, game.getWindow().WINDOW_WIDTH, game.getWindow().WINDOW_HEIGHT, new Texture("/home/azathorpe/Projects/LWJGL/LWJGL_First/src/main/resources/img/defaultScene.png"));
+            UIImage image = new UIImage(0, 0, game.getWindow().WINDOW_WIDTH, game.getWindow().WINDOW_HEIGHT, new Texture("img/defaultScene.png"));
             layer.add(image);
 
             addSceneUI(layer);

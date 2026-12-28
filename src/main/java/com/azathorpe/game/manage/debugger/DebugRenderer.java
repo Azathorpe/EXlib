@@ -7,8 +7,6 @@ import org.joml.Matrix4f;
 import org.lwjgl.system.MemoryStack;
 
 import java.nio.FloatBuffer;
-import java.nio.file.Path;
-
 import static org.lwjgl.opengl.GL15C.*;
 import static org.lwjgl.opengl.GL20C.*;
 import static org.lwjgl.opengl.GL30C.*;
@@ -27,8 +25,8 @@ public class DebugRenderer {
 
     public DebugRenderer() {
         program = new Program(
-                new VertexShader(Path.of("/home/azathorpe/Projects/LWJGL/LWJGL_First/src/main/resources/VertexShader/debug.vert")),
-                new FragmentShader(Path.of("/home/azathorpe/Projects/LWJGL/LWJGL_First/src/main/resources/FragmentShader/debug.frag"))
+                new VertexShader("VertexShader/debug.vert"),
+                new FragmentShader("FragmentShader/debug.frag")
         );
         mvpLoc = glGetUniformLocation(program.getProgramId(), "MVP");
         colorLoc = glGetUniformLocation(program.getProgramId(), "uColor");

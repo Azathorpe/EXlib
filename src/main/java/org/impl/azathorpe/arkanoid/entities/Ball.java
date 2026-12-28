@@ -17,7 +17,6 @@ import com.azathorpe.utils.struct.color.Pal;
 import org.joml.Vector3f;
 
 import java.awt.*;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
@@ -116,8 +115,8 @@ public class Ball extends GameObject {
 
         this.addComponent(new Material(
                 new Program(
-                        new VertexShader(Path.of("/home/azathorpe/Projects/LWJGL/LWJGL_First/src/main/java/org/impl/azathorpe/pong/resources/vertex_noTexture.GLSL")),
-                        new FragmentShader(Path.of("/home/azathorpe/Projects/LWJGL/LWJGL_First/src/main/java/org/impl/azathorpe/pong/resources/frag_noTexture.GLSL"))
+                        new VertexShader("shaders/vertex_noTexture.GLSL"),
+                        new FragmentShader("shaders/frag_noTexture.GLSL")
                 ), color));
 
         this.addComponent(new Transform());

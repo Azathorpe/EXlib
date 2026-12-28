@@ -1,7 +1,7 @@
 package com.azathorpe.game.opengl.shader;
 
-import java.io.IOException;
-import java.nio.file.Files;
+import com.azathorpe.utils.io.Resources;
+
 import java.nio.file.Path;
 
 import static org.lwjgl.opengl.GL20C.*;
@@ -15,38 +15,26 @@ public abstract class Shader {
     private final int shaderType;
 
 
-    protected Shader(int shaderType, String shaderCode) {
+    /**
+     * @param resourcePath 着色器资源路径（classpath 相对路径，如 "shaders/vertex.GLSL"）
+     */
+    protected Shader(int shaderType, String resourcePath) {
         this.shaderType = shaderType;
         shaderId = glCreateShader(this.shaderType);
-        loadShaderCode(shaderCode);
+        loadShaderFromResource(resourcePath);
     }
 
-    protected Shader(int shaderType, Path shaderCodePath) {
-        this.shaderType = shaderType;
-        shaderId = glCreateShader(this.shaderType);
-        loadShaderCode(shaderCodePath);
+    protected Shader(int shaderType, Path resourcePath) {
+        this(shaderType, resourcePath.toString());
     }
 
     /**
-     * 加载着色器代码
+     * 从资源加载着色器代码
      *
-     * @param content 着色器代码
+     * @param resourcePath 资源路径
      */
-    protected void loadShaderCode(String content) {
-        shaderSource = content;
-    }
-
-    /**
-     * 加载着色器代码
-     *
-     * @param path 路径
-     */
-    protected void loadShaderCode(Path path) {
-        try {
-            shaderSource = Files.readString(path);
-        } catch (IOException e) {
-            throw new RuntimeException("Failed to load shader: " + path, e);
-        }
+    protected void loadShaderFromResource(String resourcePath) {
+        shaderSource = Resources.readText(resourcePath);
     }
 
     /**

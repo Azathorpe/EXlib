@@ -32,8 +32,6 @@ import org.lwjgl.system.*;
 
 
 import java.nio.*;
-import java.nio.file.Path;
-
 import static org.lwjgl.glfw.Callbacks.*;
 import static org.lwjgl.glfw.GLFW.*;
 import static org.lwjgl.opengl.GL11.*;
@@ -77,8 +75,8 @@ public class Main extends Game {
         @Override
         public void putGameObject(Game game) {
             GameObject gameObject = ObjectLoader.loadGameObject(
-                    "/home/azathorpe/Projects/LWJGL/LWJGL_First/src/main/resources/img/kraken.obj",
-                    "/home/azathorpe/Projects/LWJGL/LWJGL_First/src/main/resources/img/brick.png");
+                    "img/kraken.obj",
+                    "img/brick.png");
             gameObject.setParent(game);
             addGameObject(gameObject);
 
@@ -117,11 +115,11 @@ public class Main extends Game {
         public void putGameSceneUI(Game game) {
             UILayer layer = new UILayer("123");
 
-            UIImage img = new UIImage(100, 100, 100, 100, new Texture("/home/azathorpe/Projects/LWJGL/LWJGL_First/src/main/resources/img/brick.png"));
+            UIImage img = new UIImage(100, 100, 100, 100, new Texture("img/brick.png"));
             layer.add(img);
             UIText text = new UIText(100, 100, "Test", game.getFont());
             layer.add(text);
-            UILabelButton ulb = new UILabelButton(200, 200, 200, 200, game.getFont(), "Click me!!!", new Texture("/home/azathorpe/Projects/LWJGL/LWJGL_First/src/main/resources/img/brick.png"));
+            UILabelButton ulb = new UILabelButton(200, 200, 200, 200, game.getFont(), "Click me!!!", new Texture("img/brick.png"));
             ulb.setOnClick(() -> {
                 System.out.println("ok");
             });

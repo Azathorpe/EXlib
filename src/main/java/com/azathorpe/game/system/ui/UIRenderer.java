@@ -2,15 +2,13 @@ package com.azathorpe.game.system.ui;
 
 import com.azathorpe.game.manage.Prefab;
 import com.azathorpe.game.opengl.shader.Texture;
+import com.azathorpe.utils.io.Resources;
 import com.azathorpe.utils.struct.color.Farbe;
 import com.azathorpe.utils.struct.color.FarbeN;
 import org.jetbrains.annotations.NotNull;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
 
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -68,35 +66,29 @@ public class UIRenderer {
 
         program = glCreateProgram();
 
-        try {
-            // 顶点着色器
-            int vertex = glCreateShader(GL_VERTEX_SHADER);
-            glAttachShader(program, vertex);
-            // FIXME: 这里不能用绝对路径的
-            glShaderSource(vertex, Files.readString(Path.of("/home/azathorpe/Projects/LWJGL/LWJGL_First/src/main/resources/VertexShader/ui.vertex.GLSL")));
-            glCompileShader(vertex);
-            if (glGetShaderi(vertex, GL_COMPILE_STATUS) == GL_FALSE)
-                throw new RuntimeException("UI vertex shader failed:\n" + glGetShaderInfoLog(vertex));
+        // 顶点着色器
+        int vertex = glCreateShader(GL_VERTEX_SHADER);
+        glAttachShader(program, vertex);
+        glShaderSource(vertex, Resources.readText("VertexShader/ui.vertex.GLSL"));
+        glCompileShader(vertex);
+        if (glGetShaderi(vertex, GL_COMPILE_STATUS) == GL_FALSE)
+            throw new RuntimeException("UI vertex shader failed:\n" + glGetShaderInfoLog(vertex));
 
-            int frag = glCreateShader(GL_FRAGMENT_SHADER);
-            glAttachShader(program, frag);
-            // FIXME: 这里不能用绝对路径的
-            glShaderSource(frag, Files.readString(Path.of("/home/azathorpe/Projects/LWJGL/LWJGL_First/src/main/resources/FragmentShader/ui.frag.GLSL")));
-            glCompileShader(frag);
-            if (glGetShaderi(frag, GL_COMPILE_STATUS) == GL_FALSE)
-                throw new RuntimeException("UI vertex shader failed:\n" + glGetShaderInfoLog(vertex));
+        int frag = glCreateShader(GL_FRAGMENT_SHADER);
+        glAttachShader(program, frag);
+        glShaderSource(frag, Resources.readText("FragmentShader/ui.frag.GLSL"));
+        glCompileShader(frag);
+        if (glGetShaderi(frag, GL_COMPILE_STATUS) == GL_FALSE)
+            throw new RuntimeException("UI fragment shader failed:\n" + glGetShaderInfoLog(frag));
 
-            glLinkProgram(program);
-            if (glGetProgrami(program, GL_LINK_STATUS) == GL_FALSE)
-                throw new RuntimeException("UI program link failed:\n" + glGetProgramInfoLog(program));
-            glDeleteShader(vertex);
-            glDeleteShader(frag);
+        glLinkProgram(program);
+        if (glGetProgrami(program, GL_LINK_STATUS) == GL_FALSE)
+            throw new RuntimeException("UI program link failed:\n" + glGetProgramInfoLog(program));
+        glDeleteShader(vertex);
+        glDeleteShader(frag);
 
-            uProjectionLoc = glGetUniformLocation(program, "uProjection");
-            uTextureLoc = glGetUniformLocation(program, "uTexture");
-        } catch (IOException e) {
-            throw new RuntimeException(e);
-        }
+        uProjectionLoc = glGetUniformLocation(program, "uProjection");
+        uTextureLoc = glGetUniformLocation(program, "uTexture");
     }
 
     public void resize(int width, int height) {

@@ -1,6 +1,7 @@
 package com.azathorpe.game.system.ui.font;
 
 import com.azathorpe.game.system.ui.UIRenderer;
+import com.azathorpe.utils.io.Resources;
 import com.azathorpe.utils.struct.color.FarbeN;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.system.MemoryStack;
@@ -18,6 +19,8 @@ public class Font {
     private final FT_Face face;
     private final int fontSize;
     private final Map<Character, Glyph> glyphs = new HashMap<>();
+    // 保持字体文件内存引用，防止被 GC 回收导致 FreeType 访问失效
+    private final ByteBuffer fontData;
 
     // 图集
     private static final int ATLAS_SIZE = 1024;
@@ -26,6 +29,10 @@ public class Font {
     private boolean atlasDirty = true;
     private int atlasTex = 0;
 
+    /**
+     * @param path     字体资源路径（classpath 相对路径，如 "font/advent.ttf"）
+     * @param fontSize 字号
+     */
     public Font(String path, int fontSize) {
         this.fontSize = fontSize;
         try (MemoryStack stack = MemoryStack.stackPush()) {
@@ -34,9 +41,11 @@ public class Font {
                 throw new RuntimeException("FT_Init_FreeType failed");
             library = p.get(0);
 
+            // 从内存加载字体，支持 classpath / jar 内资源
+            fontData = Resources.toDirectBuffer(path);
             var faceP = stack.mallocPointer(1);
-            if (FT_New_Face(library, path, 0, faceP) != FT_Err_Ok)
-                throw new RuntimeException("FT_New_Face failed: " + path);
+            if (FT_New_Memory_Face(library, fontData, 0, faceP) != FT_Err_Ok)
+                throw new RuntimeException("FT_New_Memory_Face failed: " + path);
             face = FT_Face.create(faceP.get(0));
 
             FT_Set_Pixel_Sizes(face, 0, fontSize);

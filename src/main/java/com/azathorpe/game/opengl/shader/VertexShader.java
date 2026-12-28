@@ -9,11 +9,14 @@ import static org.lwjgl.opengl.GL20C.GL_VERTEX_SHADER;
  */
 public class VertexShader extends Shader {
 
-    public VertexShader(String shaderCode) {
-        super(GL_VERTEX_SHADER, shaderCode);
+    /**
+     * @param resourcePath 着色器资源路径（classpath 相对路径，如 "shaders/vertex.GLSL"）
+     */
+    public VertexShader(String resourcePath) {
+        super(GL_VERTEX_SHADER, resourcePath);
     }
 
-    public VertexShader(Path shaderCodePath) {
-        super(GL_VERTEX_SHADER, shaderCodePath);
+    public VertexShader(Path resourcePath) {
+        super(GL_VERTEX_SHADER, resourcePath);
     }
 }

@@ -12,9 +12,9 @@ import com.azathorpe.game.opengl.shader.Texture;
 import com.azathorpe.game.opengl.shader.VertexShader;
 
 import java.io.BufferedReader;
-import java.io.FileReader;
 import java.io.IOException;
-import java.nio.file.Path;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -68,7 +68,7 @@ public class ObjectLoader {
         List<Float> rawVT = new ArrayList<>();  // 每 2 个一组
         List<Float> rawVN = new ArrayList<>();  // 每 3 个一组
 
-        try (BufferedReader br = new BufferedReader(new FileReader(path))) {
+        try (BufferedReader br = new BufferedReader(new InputStreamReader(Resources.openStream(path), StandardCharsets.UTF_8))) {
             String line;
             while ((line = br.readLine()) != null) {
                 line = line.trim();
@@ -205,8 +205,8 @@ public class ObjectLoader {
         return loadGameObject(
                 path,
                 texture,
-                "/home/azathorpe/Projects/LWJGL/LWJGL_First/src/main/resources/VertexShader/MainVertexShader.GLSL",
-                "/home/azathorpe/Projects/LWJGL/LWJGL_First/src/main/resources/FragmentShader/MainFragmentShader.GLSL"
+                "VertexShader/MainVertexShader.GLSL",
+                "FragmentShader/MainFragmentShader.GLSL"
         );
     }
 
@@ -228,8 +228,8 @@ public class ObjectLoader {
             // 有纹理 就用用户的纹理
             gameObject.addComponent(new Material(
                     new Program(
-                            new VertexShader(Path.of(vertexShaderPath)),
-                            new FragmentShader(Path.of(fragmentShaderPath))
+                            new VertexShader(vertexShaderPath),
+                            new FragmentShader(fragmentShaderPath)
                     ),
                     new Texture(texturePath)
             ));
@@ -238,8 +238,8 @@ public class ObjectLoader {
             // 没有纹理就用紫黑格子
             gameObject.addComponent(new Material(
                     new Program(
-                            new VertexShader(Path.of(vertexShaderPath)),
-                            new FragmentShader(Path.of(fragmentShaderPath))
+                            new VertexShader(vertexShaderPath),
+                            new FragmentShader(fragmentShaderPath)
                     ),
                     new Texture()
             ));
@@ -301,8 +301,8 @@ public class ObjectLoader {
         // 5. 材质 + 纹理（用这张图）
         go.addComponent(new Material(
                 new Program(
-                        new VertexShader(Path.of("/home/azathorpe/Projects/LWJGL/LWJGL_First/src/main/resources/VertexShader/MainVertexShader.GLSL")),
-                        new FragmentShader(Path.of("/home/azathorpe/Projects/LWJGL/LWJGL_First/src/main/resources/FragmentShader/MainFragmentShader.GLSL"))
+                        new VertexShader("VertexShader/MainVertexShader.GLSL"),
+                        new FragmentShader("FragmentShader/MainFragmentShader.GLSL")
                 ),
                 new Texture(imagePath)
         ));

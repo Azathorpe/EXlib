@@ -13,8 +13,6 @@ import com.azathorpe.game.opengl.shader.VertexShader;
 import com.azathorpe.utils.struct.color.Farbe;
 import com.azathorpe.utils.struct.color.FarbeN;
 
-import java.nio.file.Path;
-
 import static org.lwjgl.opengl.GL11C.GL_FLOAT;
 import static org.lwjgl.opengl.GL15C.GL_ARRAY_BUFFER;
 import static org.lwjgl.opengl.GL15C.GL_STATIC_DRAW;
@@ -67,8 +65,8 @@ public class Paddle extends GameObject {
 
         this.addComponent(new Material(
                 new Program(
-                        new VertexShader(Path.of("/home/azathorpe/Projects/LWJGL/LWJGL_First/src/main/java/org/impl/azathorpe/pong/resources/vertex_noTexture.GLSL")),
-                        new FragmentShader(Path.of("/home/azathorpe/Projects/LWJGL/LWJGL_First/src/main/java/org/impl/azathorpe/pong/resources/frag_noTexture.GLSL"))
+                        new VertexShader("shaders/vertex_noTexture.GLSL"),
+                        new FragmentShader("shaders/frag_noTexture.GLSL")
                 )
         ));
 

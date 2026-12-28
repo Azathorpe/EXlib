@@ -1,12 +1,12 @@
 package com.azathorpe.utils.io;
 
-import com.azathorpe.utils.struct.color.Pal;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.system.MemoryStack;
 
 import java.nio.ByteBuffer;
 import java.nio.IntBuffer;
-import java.nio.file.Path;
+import java.util.HashMap;
+import java.util.Map;
 
 import static org.lwjgl.opengl.GL11C.*;
 import static org.lwjgl.opengl.GL12C.GL_CLAMP_TO_EDGE;
@@ -15,13 +15,24 @@ import static org.lwjgl.stb.STBImage.*;
 
 /**
  * 纹理加载器
+ * 同一路径只加载一次（缓存纹理 ID）
  */
 public class TextureLoader {
+    private static final Map<String, Integer> textureCache = new HashMap<>();
+    private static int defaultTextureId = 0;
+
     public static int loadTexture(String path) {
+        String key = Resources.normalize(path);
+        Integer cached = textureCache.get(key);
+        if (cached != null) return cached;
+
         try (MemoryStack stack = MemoryStack.stackPush()) {
             IntBuffer w = stack.mallocInt(1), h = stack.mallocInt(1), ch = stack.mallocInt(1);
             stbi_set_flip_vertically_on_load(true);   // 翻转 y，让图片原点在左下
-            ByteBuffer data = stbi_load(path, w, h, ch, 4);   // 强制 RGBA
+
+            // 从内存加载，避免依赖本地文件路径（可读取 jar / classpath 资源）
+            ByteBuffer raw = Resources.toDirectBuffer(path);
+            ByteBuffer data = stbi_load_from_memory(raw, w, h, ch, 4);   // 强制 RGBA
             if (data == null)
                 throw new RuntimeException("Failed to load texture: " + path + "\n" + stbi_failure_reason());
 
@@ -41,11 +52,15 @@ public class TextureLoader {
 
             stbi_image_free(data);
             glBindTexture(GL_TEXTURE_2D, 0);
+
+            textureCache.put(key, tex);
             return tex;
         }
     }
 
     public static int defaultTexture() {
+        if (defaultTextureId != 0) return defaultTextureId;
+
         int size = 64;
         ByteBuffer data = BufferUtils.createByteBuffer(size * size * 4);
         for (int y = 0; y < size; y++)
@@ -67,18 +82,20 @@ public class TextureLoader {
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
         glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, size, size, 0, GL_RGBA, GL_UNSIGNED_BYTE, data);
 
+        defaultTextureId = tex;
         return tex;
     }
 
     /**
      * 获取图片的宽高
-     * @param path 图片路径
+     * @param path 图片资源路径
      * @return width : int[0]. height : int[1]
      */
     public static int[] getImageSizeSTB(String path) {
         try (MemoryStack stack = MemoryStack.stackPush()) {
             IntBuffer w = stack.mallocInt(1), h = stack.mallocInt(1), ch = stack.mallocInt(1);
-            if (!stbi_info(path, w, h, ch))
+            ByteBuffer raw = Resources.toDirectBuffer(path);
+            if (!stbi_info_from_memory(raw, w, h, ch))
                 throw new RuntimeException("Failed to read image info: " + path + "\n" + stbi_failure_reason());
             return new int[]{w.get(0), h.get(0)};
         }
