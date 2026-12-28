@@ -33,6 +33,9 @@ public class CameraSystem {
         final Matrix4f viewProjection = new Matrix4f();
         // 6 个视锥平面，每个平面 4 个分量 (nx, ny, nz, d)
         final float[] frustumPlanes = new float[24];
+        // 摄像机世界姿态（供音频监听器等系统读取）
+        final Vector3f worldPosition = new Vector3f();
+        final Quaternionf worldRotation = new Quaternionf();
     }
 
     private final List<Camera> cameras = new ArrayList<>();
@@ -187,6 +190,8 @@ public class CameraSystem {
         }
 
         state.viewProjection.set(state.projection).mul(state.view);
+        state.worldPosition.set(cameraWorldPosition);
+        state.worldRotation.set(cameraWorldRotationQuat);
         extractFrustumPlanes(state);
     }
 
@@ -221,6 +226,38 @@ public class CameraSystem {
 
     public Camera getActiveCamera() {
         return activeCamera;
+    }
+
+    /**
+     * 读取当前活动摄像机的世界坐标
+     */
+    public Vector3f getActiveCameraPosition(Vector3f dest) {
+        CameraState state = activeCamera != null ? cameraStates.get(activeCamera) : null;
+        if (state == null)
+            return dest.set(0f, 0f, 0f);
+        return dest.set(state.worldPosition);
+    }
+
+    /**
+     * 读取当前活动摄像机的世界前方向
+     */
+    public Vector3f getActiveCameraForward(Vector3f dest) {
+        CameraState state = activeCamera != null ? cameraStates.get(activeCamera) : null;
+        dest.set(0f, 0f, -1f);
+        if (state != null)
+            state.worldRotation.transform(dest);
+        return dest;
+    }
+
+    /**
+     * 读取当前活动摄像机的世界上方向
+     */
+    public Vector3f getActiveCameraUp(Vector3f dest) {
+        CameraState state = activeCamera != null ? cameraStates.get(activeCamera) : null;
+        dest.set(0f, 1f, 0f);
+        if (state != null)
+            state.worldRotation.transform(dest);
+        return dest;
     }
 
     /**

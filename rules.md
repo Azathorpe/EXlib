@@ -54,7 +54,7 @@
 - 父子层级通过 `setParent` / `addChild` 维护；`setParent` 会自动从旧父移除、去重并检测循环引用；`Scene` 中的物体通常 `setParent(game)`，让 `getRoot()` 能找到 `Game` 实例。
 - 场景物体列表仍是平铺的，父子关系会影响 `Transform` 世界矩阵、物理世界坐标与摄像机姿态；子物体仍需加入 `Scene` 才会执行 `UpdateComponent`、渲染与碰撞，不会自动递归遍历子物体。
 - 复用对象集合用 `Prefab` 组织，再通过 `Scene.addGameObject(...)` 放入场景。
-- 已知约束（待改进）：当前场景只执行每个物体第一个 `UpdateComponent`，目标规范是遍历该物体全部 `UpdateComponent`。新增功能不要依赖这些旧限制。
+- `Scene.update` 会遍历并执行每个物体挂载的全部 `UpdateComponent`，同时驱动 `AudioSource` 组件；物理与摄像机系统在逻辑更新后统一更新。
 
 ## 4. 场景、Game 与生命周期
 
@@ -81,6 +81,9 @@
 - 纯 UI 场景可以不创建摄像机，此时 `Scene.render` 跳过世界渲染；UI 仍由 `UISystem` 独立渲染。
 - 音频系统为全局独立系统，由 `Game` 持有并通过 `game.getAudioSystem()` 调用；支持 WAV、OGG Vorbis、MP3（JLayer），音频资源放在 `music/`、`sounds/` 等目录下；设备不可用时自动降级为无操作，不得让游戏崩溃。
 - 音效按需整段缓存为共享 `AudioClip`；背景音乐使用后台线程分块解码（`MusicStream` + OpenAL queued buffers）流式播放，禁止把整首 BGM 一次性解码到内存；解码线程不直接调用 OpenAL，buffer 上传与队列维护在主线程 `AudioSystem.update()` 完成。
+- 场景事件音效使用 `playSceneSound(scene, ...)` / `playSceneLoop(...)` 注册归属，`Scene.dispose` 会自动调用 `stopSceneAudio(this)`；物体持续音效优先挂载 `AudioSource` 组件（`clipPath`、`volume`、`pitch`、`looping`、`spatial`、`playOnStart`、`referenceDistance`、`rolloffFactor`、`maxDistance`）。
+- 3D 定位音源使用 `AudioSystem.playSpatial(...)` 或 `AudioSource.spatial = true`；`Game` 每帧通过 `AudioSystem.updateListener(CameraSystem)` 使用当前活动摄像机的位置/朝向同步 OpenAL 监听器。
+- 音量设置（master/sfx/music/muted）会持久化到用户目录下的 `.azathorpe-lwjgl/audio.properties`，`reloadSettings()` 可在运行时重新加载；不要绕过 `AudioSystem` setter 修改音量而跳过持久化。
 - `Game.quit()` 负责调用 `AudioSystem.shutdown()` 释放 OpenAL source、buffer、context 与 device；业务层不要自行绕过系统释放音频资源。
 - 资源统一放在 `src/main/resources/` 下，代码中只使用相对 classpath 根的路径，例如：
   - `img/brick.png`、`img/start.png`
@@ -131,8 +134,8 @@
 
 - 2D 碰撞使用 `BoxCollider2D` 的 AABB，碰撞回调为 `onEnterCollider2D` / `onStayCollider2D` / `onExitCollider2D`。
 - 带碰撞信息的回调重载为 `onEnterCollider2D(other, normalX, normalY, hitTime)` / `onStayCollider2D(...)`，默认转调旧回调保持兼容；`normal` 从对方指向自身（沿该方向分离），`hitTime` 为 0..1 的连续碰撞命中时刻（0 表示静态重叠）。
-- 物理系统只负责检测与分发回调，碰撞响应（反弹、加速、销毁等）由具体实体/组件自行处理。
-- `isTrigger` 用于标记“只回调不阻挡”；目前物理系统仍不做自动位置分离/刚体解算，不要假设其会自动推出穿透物体。
+- 物理系统负责检测与分发回调；实体碰撞反弹、加速、销毁等业务行为仍由具体实体/组件处理。
+- `isTrigger` 用于标记“只回调不阻挡”；非触发碰撞体在至少一方挂有 `Rigidbody2D` 时，由 `PhysicsSystem` 自动执行穿透位置分离与基于质量/恢复系数的冲量响应。`Rigidbody2D` 支持 `velocity`、`mass`、`isKinematic`、`restitution`、`useGravity`、`gravityScale`，重力由 `PhysicsSystem.gravityY` 控制。
 - 碰撞层通过 `BoxCollider2D.layer`（层位掩码，默认 `1`）与 `mask`（可碰撞层掩码，默认 `-1` 所有层）过滤，双方 `(a.layer & b.mask) != 0 && (b.layer & a.mask) != 0` 才检测。
 - `PhysicsSystem` 使用 Sweep-and-Prune Broadphase，并通过记录碰撞体上一物理帧中心做 Swept AABB 连续检测防止高速穿透；碰撞对按碰撞体在场景中的索引排序，`enter`/`stay`/`exit` 回调顺序确定、可复现，不依赖 `identityHashCode`。
 - 新增需要连续碰撞的实体时不要手动修改 `BoxCollider2D` 的上一帧位置记录；由 `PhysicsSystem` 每帧统一维护。
@@ -178,10 +181,8 @@
 
 1. `Scene.update` 遍历每个物体的全部 `UpdateComponent`；增加 `CameraFollow` 等基于 `Transform` 层级的摄像机跟随/平滑/死区/震动组件。
 2. 物理系统高级扩展：实体位置分离/刚体组件、质量与冲量解算、碰撞层管理辅助 API 等按需扩展（确定性顺序、Swept AABB 防穿透、层/掩码过滤与 Sweep-and-Prune Broadphase 已完成）。
-3. 资源生命周期进一步扩展：共享缓存的分场景引用计数、资源热重载与延迟卸载（场景自动释放与 `onEnter`/`onExit`/`onDispose` 生命周期已完成）。
-4. 音频系统体验优化：事件音效接入与场景音效管理、`AudioSource` 组件、3D 定位音源与监听器同步、音量设置持久化与热重载（BGM 流式播放已完成）。
-5. 渲染能力扩展：为 3D 几何体自动计算 AABB 并接入剔除；动态合批扩展索引合批、法线/切空间变换与更多内置几何体；透明物体排序与混合状态管理。
-6. 摄像机系统扩展：多摄像机同时渲染、分屏/视口区域、渲染层过滤、`CameraFollow` 平滑跟随/死区/震动组件与视锥平面缓存（当前只启用单个最高优先级主摄像机）。
-7. 输入与 UI 完善：`MOUSE_ENTER`/`MOUSE_EXIT` 事件真正分发；UI 字体多页图集、按脏区域增量上传、裁剪与布局扩展。
-8. 自动化测试：将 CameraSystem 数学、音频解码、RenderQueue 排序/合批、PhysicsSystem 碰撞、时间步长/Transform 矩阵等已有验证整理为正式测试。
-9. 补全 Arkanoid：`MapLoader`、关卡文件解析、道具效果等（在遵守上述规则前提下实现）。
+3. 音频系统体验优化：事件音效接入与场景音效管理、`AudioSource` 组件、3D 定位音源与监听器同步、音量设置持久化与热重载（BGM 流式播放已完成）。
+4. 渲染能力扩展：为 3D 几何体自动计算 AABB 并接入剔除；动态合批扩展索引合批、法线/切空间变换与更多内置几何体；透明物体排序与混合状态管理。
+5. 输入与 UI 完善：`MOUSE_ENTER`/`MOUSE_EXIT` 事件真正分发；UI 字体多页图集、按脏区域增量上传、裁剪与布局扩展。
+6. 自动化测试：将 CameraSystem 数学、音频解码、RenderQueue 排序/合批、PhysicsSystem 碰撞、时间步长/Transform 矩阵等已有验证整理为正式测试。
+7. 补全 Arkanoid：`MapLoader`、关卡文件解析、道具效果等（在遵守上述规则前提下实现）。

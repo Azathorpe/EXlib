@@ -64,6 +64,8 @@ public class Item extends GameObject {
                     collected = true;
                     Game root = (Game) getRoot();
                     type.apply(root);
+                    root.getAudioSystem().playSceneSound(root.getCurrentScene(),
+                            "sounds/huh.mp3", 0.65f, 1.35f);
                     root.getCurrentScene().disposeGameObject(Item.this);
                 }
             }

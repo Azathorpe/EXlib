@@ -64,6 +64,9 @@ public class Block extends GameObject {
 //                        root.getCurrentScene().removeGameObject(this);
                     }
 
+                    float pitch = 1.05f + Math.min(0.35f, Math.abs(getComponent(Transform.class).position.x) * 0.2f);
+                    root.getAudioSystem().playSceneSound(root.getCurrentScene(),
+                            "sounds/huh.mp3", 0.55f, pitch);
                     root.getCurrentScene().disposeGameObject(Block.this);
                 }
             }

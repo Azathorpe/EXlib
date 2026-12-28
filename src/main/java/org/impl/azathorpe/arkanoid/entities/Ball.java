@@ -146,7 +146,12 @@ public class Ball extends GameObject {
                     direction.y = normalY > 0f ? Math.abs(direction.y) : -Math.abs(direction.y);
                 }
 
-                if (other.getOwner() instanceof Paddle) ballSpeed += 0.001f;
+                if (other.getOwner() instanceof Paddle) {
+                    ballSpeed += 0.001f;
+                    if (getRoot() instanceof Game game)
+                        game.getAudioSystem().playSceneSound(game.getCurrentScene(),
+                                "sounds/huh.mp3", 0.5f, 0.8f);
+                }
             }
         });
 

@@ -160,6 +160,7 @@ public abstract class Game extends GameObject implements IGame {
                 deltaTime = frameDeltaTime;
                 getCurrentScene().update(this);         // 世界逻辑
             }
+            audioSystem.updateListener(getCurrentScene().getCameraSystem()); // 监听器跟随活动摄像机
             audioSystem.update();                   // 音频更新：淡入淡出与 voice 回收
 
             // 3. 再渲染：世界 pass（深度测试开）→ UI pass（内部关深度）

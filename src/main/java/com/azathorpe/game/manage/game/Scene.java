@@ -1,5 +1,6 @@
 package com.azathorpe.game.manage.game;
 
+import com.azathorpe.game.gameobj.components.AudioSource;
 import com.azathorpe.game.gameobj.components.BoxCollider2D;
 import com.azathorpe.game.gameobj.components.Camera;
 import com.azathorpe.game.gameobj.components.UpdateComponent;
@@ -37,6 +38,7 @@ public class Scene {
     // 每帧复用的碰撞体/更新组件收集缓冲，避免每帧 new ArrayList
     private final List<BoxCollider2D> frameColliders = new ArrayList<>();
     private final List<UpdateComponent> frameUpdateComponents = new ArrayList<>();
+    private final List<AudioSource> frameAudioSources = new ArrayList<>();
     // 本场景引用过的共享资源 key，dispose 时统一释放引用
     private final Set<String> trackedResourceKeys = new HashSet<>();
     // 物理系统
@@ -170,6 +172,13 @@ public class Scene {
 
         // 3. 更新摄像机系统（在逻辑更新之后、渲染之前）
         cameraSystem.update(this, game.getDeltaTime());
+
+        // 4. 更新音频源组件
+        frameAudioSources.clear();
+        for (GameObject go : gameObjects)
+            go.getComponentsInto(AudioSource.class, frameAudioSources);
+        for (AudioSource audioSource : frameAudioSources)
+            audioSource.update(game.getAudioSystem());
     }
 
     /**
@@ -217,6 +226,15 @@ public class Scene {
             onExit(game);
         }
         onDispose(game);
+
+        // 停止本场景音频源与场景归属音效
+        frameAudioSources.clear();
+        for (GameObject go : gameObjects)
+            go.getComponentsInto(AudioSource.class, frameAudioSources);
+        for (AudioSource audioSource : frameAudioSources)
+            audioSource.stop();
+        if (game != null)
+            game.getAudioSystem().stopSceneAudio(this);
 
         // 释放物体持有的 GPU 资源
         for (GameObject go : gameObjects)

@@ -1,20 +1,31 @@
 package com.azathorpe.game.system.audio;
 
+import com.azathorpe.game.system.CameraSystem;
 import com.azathorpe.utils.io.Resources;
+import org.joml.Vector3f;
+import org.lwjgl.BufferUtils;
 import org.lwjgl.openal.AL;
 import org.lwjgl.openal.AL10;
 import org.lwjgl.openal.ALC;
 import org.lwjgl.openal.ALC10;
 import org.lwjgl.openal.ALCCapabilities;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.ByteBuffer;
+import java.nio.FloatBuffer;
 import java.nio.IntBuffer;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Properties;
 
 import static org.lwjgl.openal.AL10.*;
 import static org.lwjgl.openal.ALC10.alcCloseDevice;
@@ -39,6 +50,14 @@ public class AudioSystem {
     private final List<Voice> voices = new ArrayList<>();
     private final List<Integer> sfxSources = new ArrayList<>();
     private final List<Integer> freeSfxSources = new ArrayList<>();
+    // 按场景归属的音效句柄，切换场景时可统一停止
+    private final Map<Object, List<AudioHandle>> sceneHandles = new IdentityHashMap<>();
+    // 监听器姿态缓存
+    private final Vector3f listenerPosition = new Vector3f();
+    private final Vector3f listenerForward = new Vector3f();
+    private final Vector3f listenerUp = new Vector3f();
+    private final FloatBuffer listenerOrientation = BufferUtils.createFloatBuffer(6);
+    private Path settingsPath;
 
     private long device = NULL;
     private long context = NULL;
@@ -80,12 +99,15 @@ public class AudioSystem {
             System.err.println("[AudioSystem] Failed to initialize OpenAL, audio disabled: " + e.getMessage());
             destroyNative();
         }
+        loadSettings();
+        refreshGains();
     }
 
     /**
      * 每帧更新：处理淡入淡出、回收播放完毕的 voice
      */
     public void update() {
+        pruneSceneHandles();
         if (!available)
             return;
 
@@ -195,17 +217,50 @@ public class AudioSystem {
      * 播放一次性音效
      */
     public AudioHandle playSound(String path, float volume, float pitch) {
-        return playInternal(path, volume, pitch, false);
+        return playInternal(path, volume, pitch, false, false,
+                0f, 0f, 0f, 1f, 1f, 10f);
+    }
+
+    /**
+     * 播放属于指定场景的一次性音效，场景销毁时自动停止
+     */
+    public AudioHandle playSceneSound(Object sceneOwner, String path, float volume, float pitch) {
+        AudioHandle handle = playSound(path, volume, pitch);
+        registerSceneHandle(sceneOwner, handle);
+        return handle;
     }
 
     /**
      * 播放循环音效（返回句柄用于停止）
      */
     public AudioHandle playLoop(String path, float volume) {
-        return playInternal(path, volume, 1f, true);
+        return playInternal(path, volume, 1f, true, false,
+                0f, 0f, 0f, 1f, 1f, 10f);
     }
 
-    private AudioHandle playInternal(String path, float volume, float pitch, boolean looping) {
+    /**
+     * 播放属于指定场景的循环音效
+     */
+    public AudioHandle playSceneLoop(Object sceneOwner, String path, float volume, float pitch) {
+        AudioHandle handle = playInternal(path, volume, pitch, true, false,
+                0f, 0f, 0f, 1f, 1f, 10f);
+        registerSceneHandle(sceneOwner, handle);
+        return handle;
+    }
+
+    /**
+     * 播放 3D 定位音效，音量会随监听器与音源的距离衰减
+     */
+    public AudioHandle playSpatial(String path, float volume, float pitch, boolean looping,
+                                   float x, float y, float z,
+                                   float referenceDistance, float rolloffFactor, float maxDistance) {
+        return playInternal(path, volume, pitch, looping, true,
+                x, y, z, referenceDistance, rolloffFactor, maxDistance);
+    }
+
+    private AudioHandle playInternal(String path, float volume, float pitch, boolean looping,
+                                     boolean spatial, float x, float y, float z,
+                                     float referenceDistance, float rolloffFactor, float maxDistance) {
         if (!available)
             return null;
 
@@ -224,17 +279,58 @@ public class AudioSystem {
 
         alSourcei(source, AL_BUFFER, buffer);
         alSourcei(source, AL_LOOPING, looping ? AL_TRUE : AL_FALSE);
-        alSourcei(source, AL_SOURCE_RELATIVE, AL_TRUE);
-        alSource3f(source, AL_POSITION, 0f, 0f, 0f);
+        alSourcei(source, AL_SOURCE_RELATIVE, spatial ? AL_FALSE : AL_TRUE);
+        alSource3f(source, AL_POSITION, x, y, z);
+        if (spatial) {
+            float ref = Math.max(0.01f, referenceDistance);
+            alSourcef(source, AL_REFERENCE_DISTANCE, ref);
+            alSourcef(source, AL_ROLLOFF_FACTOR, Math.max(0f, rolloffFactor));
+            alSourcef(source, AL_MAX_DISTANCE, Math.max(ref, maxDistance));
+        }
         alSourcef(source, AL_PITCH, Math.max(0.01f, pitch));
 
         Voice voice = new Voice(source, false, clampVolume(volume), looping);
         voice.pitch = Math.max(0.01f, pitch);
+        voice.spatial = spatial;
+        voice.positionX = x;
+        voice.positionY = y;
+        voice.positionZ = z;
         voices.add(voice);
         long now = System.nanoTime();
         applyGain(voice, now, true);
         alSourcePlay(source);
         return new AudioHandle(this, voice);
+    }
+
+    private void registerSceneHandle(Object sceneOwner, AudioHandle handle) {
+        if (sceneOwner == null || handle == null)
+            return;
+        sceneHandles.computeIfAbsent(sceneOwner, k -> new ArrayList<>()).add(handle);
+    }
+
+    private void pruneSceneHandles() {
+        if (sceneHandles.isEmpty())
+            return;
+        Iterator<Map.Entry<Object, List<AudioHandle>>> it = sceneHandles.entrySet().iterator();
+        while (it.hasNext()) {
+            List<AudioHandle> handles = it.next().getValue();
+            handles.removeIf(handle -> !handle.isValid());
+            if (handles.isEmpty())
+                it.remove();
+        }
+    }
+
+    /**
+     * 停止指定场景发起的全部音效
+     */
+    public void stopSceneAudio(Object sceneOwner) {
+        if (sceneOwner == null)
+            return;
+        List<AudioHandle> handles = sceneHandles.remove(sceneOwner);
+        if (handles == null)
+            return;
+        for (AudioHandle handle : handles)
+            handle.stop();
     }
 
     /**
@@ -391,21 +487,124 @@ public class AudioSystem {
     public void setMasterVolume(float volume) {
         masterVolume = clampVolume(volume);
         refreshGains();
+        saveSettings();
     }
 
     public void setSfxVolume(float volume) {
         sfxVolume = clampVolume(volume);
         refreshGains();
+        saveSettings();
     }
 
     public void setMusicVolume(float volume) {
         musicVolume = clampVolume(volume);
         refreshGains();
+        saveSettings();
     }
 
     public void setMuted(boolean muted) {
         this.muted = muted;
         refreshGains();
+        saveSettings();
+    }
+
+    /**
+     * 使用当前活动摄像机同步 OpenAL 监听器位置与朝向
+     */
+    public void updateListener(CameraSystem cameraSystem) {
+        if (!available || cameraSystem == null || cameraSystem.getActiveCamera() == null)
+            return;
+        cameraSystem.getActiveCameraPosition(listenerPosition);
+        cameraSystem.getActiveCameraForward(listenerForward);
+        cameraSystem.getActiveCameraUp(listenerUp);
+        alListener3f(AL_POSITION, listenerPosition.x, listenerPosition.y, listenerPosition.z);
+        listenerOrientation.clear();
+        listenerOrientation.put(listenerForward.x).put(listenerForward.y).put(listenerForward.z);
+        listenerOrientation.put(listenerUp.x).put(listenerUp.y).put(listenerUp.z);
+        listenerOrientation.flip();
+        alListenerfv(AL_ORIENTATION, listenerOrientation);
+    }
+
+    /**
+     * 重新读取持久化音量设置
+     */
+    public void reloadSettings() {
+        loadSettings();
+        refreshGains();
+    }
+
+    private Path resolveSettingsPath() {
+        if (settingsPath != null)
+            return settingsPath;
+        String home = System.getProperty("user.home");
+        if (home != null && !home.isBlank()) {
+            Path preferred = Paths.get(home, ".azathorpe-lwjgl", "audio.properties");
+            if (isUsableDirectory(preferred.getParent())) {
+                settingsPath = preferred;
+                return settingsPath;
+            }
+        }
+        settingsPath = Paths.get(System.getProperty("java.io.tmpdir", "/tmp"),
+                "azathorpe-lwjgl-audio.properties");
+        return settingsPath;
+    }
+
+    private static boolean isUsableDirectory(Path dir) {
+        if (dir == null)
+            return false;
+        try {
+            if (Files.exists(dir))
+                return Files.isDirectory(dir) && Files.isWritable(dir);
+            Files.createDirectories(dir);
+            return Files.isWritable(dir);
+        } catch (IOException | SecurityException e) {
+            return false;
+        }
+    }
+
+    private void loadSettings() {
+        Path path = resolveSettingsPath();
+        if (!Files.isRegularFile(path))
+            return;
+        Properties props = new Properties();
+        try (InputStream in = Files.newInputStream(path)) {
+            props.load(in);
+        } catch (IOException e) {
+            System.err.println("[Audio] Failed to load settings: " + e.getMessage());
+            return;
+        }
+        masterVolume = parseVolume(props.getProperty("master"), masterVolume);
+        sfxVolume = parseVolume(props.getProperty("sfx"), sfxVolume);
+        musicVolume = parseVolume(props.getProperty("music"), musicVolume);
+        muted = Boolean.parseBoolean(props.getProperty("muted", Boolean.toString(muted)));
+    }
+
+    private void saveSettings() {
+        Path path = resolveSettingsPath();
+        Properties props = new Properties();
+        props.setProperty("master", Float.toString(masterVolume));
+        props.setProperty("sfx", Float.toString(sfxVolume));
+        props.setProperty("music", Float.toString(musicVolume));
+        props.setProperty("muted", Boolean.toString(muted));
+        try {
+            if (path.getParent() != null)
+                Files.createDirectories(path.getParent());
+            try (OutputStream out = Files.newOutputStream(path)) {
+                props.store(out, "Azathorpe LWJGL audio settings");
+            }
+        } catch (IOException e) {
+            System.err.println("[Audio] Failed to save settings: " + e.getMessage());
+        }
+    }
+
+    private static float parseVolume(String value, float fallback) {
+        if (value == null)
+            return fallback;
+        try {
+            return clampVolume(Float.parseFloat(value.trim()));
+        } catch (NumberFormatException e) {
+            return fallback;
+        }
     }
 
     public boolean isAvailable() {
@@ -483,6 +682,16 @@ public class AudioSystem {
             return;
         v.looping = looping;
         alSourcei(v.source, AL_LOOPING, looping ? AL_TRUE : AL_FALSE);
+    }
+
+    void setVoicePosition(Voice v, float x, float y, float z) {
+        if (v == null || !v.active)
+            return;
+        v.positionX = x;
+        v.positionY = y;
+        v.positionZ = z;
+        if (available && v.spatial)
+            alSource3f(v.source, AL_POSITION, x, y, z);
     }
 
     // ------------------------------------------------------------
@@ -687,6 +896,10 @@ public class AudioSystem {
         boolean removeAfterFade;
 
         float appliedGain = -1f;
+
+        // 3D 定位音源状态
+        boolean spatial;
+        float positionX, positionY, positionZ;
 
         // 背景音乐流式播放状态
         MusicStream stream;

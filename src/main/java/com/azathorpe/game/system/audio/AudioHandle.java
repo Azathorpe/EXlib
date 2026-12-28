@@ -45,4 +45,11 @@ public final class AudioHandle {
     public void setLooping(boolean looping) {
         system.setVoiceLooping(voice, looping);
     }
+
+    /**
+     * 更新 3D 定位音源的世界坐标
+     */
+    public void setPosition(float x, float y, float z) {
+        system.setVoicePosition(voice, x, y, z);
+    }
 }
