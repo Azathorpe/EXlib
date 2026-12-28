@@ -118,6 +118,13 @@ public class UISystem {
      * 逻辑上的更新(鼠标判定之类的)
      */
     public void update(Window window, Scene curScene) {
+        update(window, curScene, 1f / 60f);
+    }
+
+    /**
+     * 逻辑上的更新，使用真实帧间隔驱动 UI 动画
+     */
+    public void update(Window window, Scene curScene, float deltaTime) {
         // 获取当前鼠标的位置
         if (!initialized) return;
         // 读鼠标屏幕坐标
@@ -138,7 +145,7 @@ public class UISystem {
 
         // 发送消息到所有UILayer
         for (UILayer layer : orderedLayers(curScene))
-            layer.update(0.016f, uiInput);
+            layer.update(deltaTime, uiInput);
     }
 
     /**

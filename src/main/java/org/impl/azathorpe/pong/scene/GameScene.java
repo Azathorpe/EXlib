@@ -48,12 +48,12 @@ public class GameScene extends Scene {
                     return;
                 GameObject parent = getOwner();
                 Transform transform = parent.getComponent(Transform.class);
+                // 原每帧 0.1 * playerSpeed，换算为每秒 6 * playerSpeed
+                float step = 6f * playerSpeed * game.getDeltaTime();
                 if (GLFW.glfwGetKey(game.getWindowHandle(), GLFW_KEY_W) == GLFW_PRESS)
-                    if (transform.position.y <= 0.8)
-                        transform.position.add(0, 0.1f * playerSpeed, 0);
+                    transform.position.y = Math.min(0.8f, transform.position.y + step);
                 if (GLFW.glfwGetKey(game.getWindowHandle(), GLFW_KEY_S) == GLFW_PRESS)
-                    if (transform.position.y >= -0.8)
-                        transform.position.add(0, -0.1f * playerSpeed, 0);
+                    transform.position.y = Math.max(-0.8f, transform.position.y - step);
             }
         });
         player1.getComponent(Transform.class).position.set(-0.9f, 0, 0);
@@ -67,12 +67,12 @@ public class GameScene extends Scene {
                     return;
                 GameObject parent = getOwner();
                 Transform transform = parent.getComponent(Transform.class);
+                // 原每帧 0.1 * playerSpeed，换算为每秒 6 * playerSpeed
+                float step = 6f * playerSpeed * game.getDeltaTime();
                 if (GLFW.glfwGetKey(game.getWindowHandle(), GLFW_KEY_UP) == GLFW_PRESS)
-                    if (transform.position.y <= 0.8)
-                        transform.position.add(0, 0.1f * playerSpeed, 0);
+                    transform.position.y = Math.min(0.8f, transform.position.y + step);
                 if (GLFW.glfwGetKey(game.getWindowHandle(), GLFW_KEY_DOWN) == GLFW_PRESS)
-                    if (transform.position.y >= -0.8)
-                        transform.position.add(0, -0.1f * playerSpeed, 0);
+                    transform.position.y = Math.max(-0.8f, transform.position.y - step);
             }
         });
         player2.getComponent(Transform.class).position.set(0.9f, 0, 0);

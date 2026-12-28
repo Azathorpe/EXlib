@@ -40,10 +40,21 @@ public abstract class Game extends GameObject implements IGame {
     DebugUI debugUI;
     float fps = 0, tps = 0;
     int drawCalls = 0;
+
+    // 时间系统
+    private static final double MAX_FRAME_DELTA = 0.25;
+    // 当前逻辑步长（固定步长模式下等于 fixedTimestep，否则等于真实帧间隔）
+    private float deltaTime = 1f / 60f;
+    // 当前渲染帧的真实间隔
+    private float frameDeltaTime = 1f / 60f;
+    // <= 0 表示不启用固定步长
+    private float fixedTimestep = 0f;
+    private double accumulator = 0.0;
+    private long lastFrameNanos;
+
     // 调试面板
-    long lastTime = System.nanoTime();
     int frames = 0, ticks = 0;
-    long lastFpsTime = lastTime;
+    long lastFpsTime = System.nanoTime();
 
     @Override
     public final void initGame() {
@@ -108,16 +119,49 @@ public abstract class Game extends GameObject implements IGame {
 
     @Override
     public void loop() {
+        lastFrameNanos = System.nanoTime();
+        if (fixedTimestep > 0f) {
+            deltaTime = fixedTimestep;
+            accumulator = fixedTimestep;   // 启用固定步长时首帧立即推进一次
+        }
+
         while (!glfwWindowShouldClose(getWindow().getHandle())) {
+            long nowNanos = System.nanoTime();
+            double frameDelta = (nowNanos - lastFrameNanos) / 1_000_000_000.0;
+            lastFrameNanos = nowNanos;
+            if (frameDelta < 0.0)
+                frameDelta = 0.0;
+            if (frameDelta > MAX_FRAME_DELTA)
+                frameDelta = MAX_FRAME_DELTA;
+            frameDeltaTime = (float) frameDelta;
+
             glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
-            // 1. 先更新输入和逻辑
+            // 1. 输入和 UI 使用真实帧间隔
             input.update(this);
-            uiSystem.update(window, getCurrentScene());   // 读鼠标、更新 hover、分发 click
-            getCurrentScene().update(this);         // 世界逻辑
+            uiSystem.update(window, getCurrentScene(), frameDeltaTime);   // 读鼠标、更新 hover、分发 click
+
+            // 2. 世界逻辑：默认可变步长；设置固定步长后按累加器执行多次逻辑更新
+            if (fixedTimestep > 0f) {
+                accumulator += frameDeltaTime;
+                int steps = 0;
+                final int maxSteps = 5;
+                while (accumulator >= fixedTimestep && steps < maxSteps) {
+                    deltaTime = fixedTimestep;
+                    getCurrentScene().update(this);
+                    accumulator -= fixedTimestep;
+                    steps++;
+                }
+                if (steps == maxSteps && accumulator >= fixedTimestep)
+                    accumulator = 0.0;   // 防止长时间卡顿后的死亡螺旋
+                deltaTime = fixedTimestep;
+            } else {
+                deltaTime = frameDeltaTime;
+                getCurrentScene().update(this);         // 世界逻辑
+            }
             audioSystem.update();                   // 音频更新：淡入淡出与 voice 回收
 
-            // 2. 再渲染：世界 pass（深度测试开）→ UI pass（内部关深度）
+            // 3. 再渲染：世界 pass（深度测试开）→ UI pass（内部关深度）
             getCurrentScene().render();                    // 用深度
             uiSystem.render(getCurrentScene());            // begin 关深度 → 画 → end 恢复
 
@@ -199,6 +243,42 @@ public abstract class Game extends GameObject implements IGame {
 
     public AudioSystem getAudioSystem() {
         return audioSystem;
+    }
+
+    /**
+     * 当前逻辑步长（秒）
+     */
+    public float getDeltaTime() {
+        return deltaTime;
+    }
+
+    /**
+     * 当前渲染帧的真实间隔（秒，已限制最大值）
+     */
+    public float getFrameDeltaTime() {
+        return frameDeltaTime;
+    }
+
+    /**
+     * 固定步长（秒）；返回 0 表示未启用固定步长
+     */
+    public float getFixedDeltaTime() {
+        return fixedTimestep;
+    }
+
+    public boolean isFixedTimestepEnabled() {
+        return fixedTimestep > 0f;
+    }
+
+    /**
+     * 设置固定逻辑步长（秒）；传入 <= 0 可关闭固定步长，恢复为真实帧间隔
+     */
+    public void setFixedTimestep(float seconds) {
+        this.fixedTimestep = seconds > 0f ? seconds : 0f;
+        if (this.fixedTimestep > 0f) {
+            this.deltaTime = this.fixedTimestep;
+            this.accumulator = this.fixedTimestep;
+        }
     }
 
     @Override

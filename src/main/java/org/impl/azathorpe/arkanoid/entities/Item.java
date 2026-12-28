@@ -14,7 +14,7 @@ import com.azathorpe.game.opengl.shader.ProgramCache;
 
 public class Item extends GameObject {
     private static final float HALF = 0.03f;   // 掉落物大小
-    private static final float FALL_SPEED = 0.008f;
+    private static final float FALL_SPEED = 0.48f;   // 世界坐标单位/秒（原每帧 0.008）
 
     // 共享几何体与着色器程序
     private static final Geometry QUAD = MeshFactory.quad();
@@ -41,7 +41,7 @@ public class Item extends GameObject {
             public void input(Game game) {
                 if (collected) return;
                 Transform t = getComponent(Transform.class);
-                t.position.y -= FALL_SPEED;
+                t.position.y -= FALL_SPEED * game.getDeltaTime();
                 if (t.position.y < -1.1f) {   // 掉出屏幕底部
                     collected = true;
                     game.getCurrentScene().disposeGameObject(Item.this);

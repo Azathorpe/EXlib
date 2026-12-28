@@ -111,10 +111,12 @@ public class Ball extends GameObject {
                     return;
                 GameObject owner = getOwner();
 
-                Vector3f delta = new Vector3f(direction).mul(ballSpeed);
-                owner.getComponent(Transform.class).position.add(delta);
-
                 Vector3f pos = owner.getComponent(Transform.class).position;
+                // 原每帧移动 direction * ballSpeed，换算为每秒 60 倍
+                float step = ballSpeed * 60f * game.getDeltaTime();
+                pos.x += direction.x * step;
+                pos.y += direction.y * step;
+
                 // 上下边界反弹（可视区 y ∈ [-1, 1]，球半径 0.2 已烘焙进顶点）
                 float bound = 1.0f - radius;   // 需要知道球的半径
                 if (pos.y > bound) {

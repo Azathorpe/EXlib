@@ -32,7 +32,8 @@ public class GameScene extends Scene {
             @Override
             public void input(Game g) {
                 Transform t = player.getComponent(Transform.class);
-                float speed = 0.02f;
+                // 原每帧移动 0.02，换算为每秒 1.2
+                float speed = 1.2f * g.getDeltaTime();
                 if (GLFW.glfwGetKey(g.getWindowHandle(), GLFW.GLFW_KEY_LEFT) == GLFW.GLFW_PRESS)
                     t.position.x = Math.max(-0.9f, t.position.x - speed);
                 if (GLFW.glfwGetKey(g.getWindowHandle(), GLFW.GLFW_KEY_RIGHT) == GLFW.GLFW_PRESS)

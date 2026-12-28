@@ -77,13 +77,11 @@ public class Main extends Game {
             float radius = 20f;
             Vector3f target = new Vector3f(0, 0, 0);
             float speed = 0.1f; // 弧度/秒
-            // 每帧
-            float dt = 0.016f; // 或真实帧间隔
 
             cameraObject.addComponent(new UpdateComponent() {
                 @Override
                 public void input(Game game) {
-                    yaw[0] += speed * dt;
+                    yaw[0] += speed * game.getDeltaTime();
                     float x = target.x + radius * (float) Math.sin(yaw[0]);
                     float z = target.z + radius * (float) Math.cos(yaw[0]);
 
