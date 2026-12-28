@@ -15,8 +15,10 @@ public class VBO {
     private final int id;
     private final int target;
     private final int usage;
-    // 构造时保留的 CPU 端顶点数据（用于动态合批）；动态缓冲或 FloatBuffer 构造时为 null
-    private final float[] cpuData;
+    // CPU 端顶点数据引用（用于动态合批/包围盒计算）；动态缓冲或 FloatBuffer 构造时为 null
+    private float[] cpuData;
+    // cpuData 中有效的 float 数量（updateData 可直接替换为调用方数组，避免拷贝分配）
+    private int cpuFloatCount;
     // 动态上传时复用的直接缓冲，避免重复分配
     private FloatBuffer stagingBuffer;
 
@@ -43,6 +45,7 @@ public class VBO {
         this.target = target;
         this.usage = usage;
         this.cpuData = vertex;
+        this.cpuFloatCount = vertex != null ? vertex.length : 0;
         this.vap = List.of(vap);
         bindVBO();
         glBufferData(target, vertex, usage);
@@ -66,6 +69,7 @@ public class VBO {
         this.target = target;
         this.usage = usage;
         this.cpuData = null;
+        this.cpuFloatCount = 0;
         this.vap = List.of(vap);
         bindVBO();
         // 在上传数据前绑定VBO
@@ -85,10 +89,30 @@ public class VBO {
         this.target = target;
         this.usage = usage;
         this.cpuData = null;
+        this.cpuFloatCount = 0;
     }
 
     /**
-     * 用新数据覆盖整个缓冲内容（沿用创建时的 usage）
+     * 创建尚未分配存储的动态缓冲，并立即描述其顶点属性布局
+     * <p>
+     * 用于动态几何体：先通过构造参数声明位置/UV/法线等属性，再通过
+     * {@link #updateData(float[], int)} 或 {@code Geometry.updateVertices(...)} 上传数据。
+     *
+     * @param target 缓冲目标，例如 {@link GL15C#GL_ARRAY_BUFFER}
+     * @param usage  使用模式，例如 {@link GL15C#GL_DYNAMIC_DRAW}
+     * @param vap    顶点属性描述
+     */
+    public VBO(int target, int usage, VertexAttribPointer... vap) {
+        this.id = glGenBuffers();
+        this.target = target;
+        this.usage = usage;
+        this.cpuData = null;
+        this.cpuFloatCount = 0;
+        this.vap = List.of(vap);
+    }
+
+    /**
+     * 用新数据覆盖整个缓冲内容（沿用创建时的 usage），并同步 CPU 端数据镜像
      *
      * @param data       数据数组
      * @param floatCount 需要上传的 float 数量（可小于数组长度）
@@ -103,6 +127,10 @@ public class VBO {
         bindVBO();
         glBufferData(target, stagingBuffer, usage);
         unbindVBO();
+
+        // 保留引用而不是拷贝，避免动态网格/实例化数据每帧更新时产生分配
+        this.cpuData = data;
+        this.cpuFloatCount = floatCount;
     }
 
     public void setVAP() {
@@ -140,9 +168,23 @@ public class VBO {
     }
 
     /**
-     * 构造时传入的 CPU 端顶点数据；动态缓冲或 FloatBuffer 构造时为 null
+     * 当前 CPU 端顶点数据；动态缓冲在 updateData 后同步为最新数组
      */
     public float[] getCpuData() {
         return cpuData;
+    }
+
+    /**
+     * cpuData 中有效的 float 数量
+     */
+    public int getCpuFloatCount() {
+        return cpuFloatCount;
+    }
+
+    /**
+     * 缓冲用途（GL_STATIC_DRAW / GL_DYNAMIC_DRAW 等）
+     */
+    public int getUsage() {
+        return usage;
     }
 }

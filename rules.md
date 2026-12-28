@@ -74,8 +74,9 @@
 - 场景渲染统一走 `RenderQueue`：按 Program → Texture → 合批键排序绘制，缓存 GL 状态；非透明物体先绘制，透明物体（`Material.setTransparent(true)` + `setOpacity(...)`）开启混合、关闭深度写入并按与摄像机距离由远到近逐个绘制；不要绕过队列直接提交绘制。
 - 世界渲染 pass 由 `Scene.render()` 显式开启深度测试（`GL_DEPTH_TEST` + `glDepthFunc(GL_LEQUAL)`）；3D 场景可调用 `Scene.setCullFaceEnabled(true)` 启用背面剔除（默认关闭，世界 pass 结束后自动关闭），不要依赖 UI pass 遗留的 GL 状态。
 - 剔除支持局部 2D 包围盒与 3D AABB：`Geometry.setBounds3D(...)` 或 `Geometry.computeBounds3D()`（OBJ 加载时自动计算，`MeshFactory.cube/circle/quad` 已带 bounds）；3D 物体优先使用 `CameraSystem` 缓存的视锥平面判断可见性，没有摄像机上下文时回退到裁剪空间 8 角测试。
-- 共享几何体通过 `GeometryCache` / `MeshFactory` 获取（内置 `quad`、`circle`、`cube`），顶点属性统一使用 `VertexFormat` 约定（location 0 位置、1 UV/顶点色、2 法线、3 切线；实例属性 2-6）。
-- 绘制路径：普通索引绘制、GPU 实例化（Program 通过 `ProgramCache.registerInstancedVariant` 注册变体，按 Geometry+Program+Texture 分组）、动态合批（无 `MODEL` uniform、同一顶点布局的物体合并到动态 VBO；支持索引几何体，合并索引时自动加顶点基址；法线/切线使用模型矩阵逆转置变换；非透明物体才合批）。单个物体绘制会上传 `NORMAL_MATRIX`（mat3，逆转置）供法线/切空间着色器使用。
+- 共享几何体通过 `GeometryCache` / `MeshFactory` 获取（内置 `quad`、`circle`、`cube`、`planeXZ`、`box`、`grid`），顶点属性统一使用 `VertexFormat` 约定（location 0 位置、1 UV/顶点色、2 法线、3 切线；实例属性 2-6）；`MeshFactory.ribbon(points, width)` 返回独立的 3D 带状几何体，归调用方所有（用 `new Mesh(geometry, true)` 释放）。
+- 动态几何体使用 `new VBO(target, GL_DYNAMIC_DRAW, attribs...)` 声明属性，配合 `Geometry.updateVertices(...)`、`Geometry.updateVertexData(...)`、`Geometry.updateIndices(...)` 重建顶点/索引并自动刷新 3D 包围盒；`GL_DYNAMIC_DRAW` 等非静态 VBO 不参与动态合批，直接按物体绘制。
+- 绘制路径：普通索引绘制、GPU 实例化（Program 通过 `ProgramCache.registerInstancedVariant` 注册变体，按 Geometry+Program+Texture 分组）、动态合批（无 `MODEL` uniform、静态 VBO、同一顶点布局的物体合并到动态 VBO；支持索引几何体，合并索引时自动加顶点基址；法线/切线使用模型矩阵逆转置变换；非透明物体才合批）。单个物体绘制会上传 `NORMAL_MATRIX`（mat3，逆转置）供法线/切空间着色器使用。
 - `Farbe` 是 0-255 整数色，上传给 `baseColor` 前必须除以 255 归一化到 0-1。
 - 摄像机使用独立系统：场景中的摄像机必须是挂载了 `Camera` 组件（同时有 `Transform`）的 `GameObject`，通过 `Scene.getCameraSystem()` 查询与转换坐标；不要绕过系统直接保存或修改 view/projection 矩阵。
 - `Camera` 组件只保存配置与优先级，姿态由所属物体的 `Transform`（含父子层级后的世界变换）驱动：2D 正交使用世界位置的 x/y、世界旋转 z 与 `Camera.zoom`；3D 透视默认使用世界位置 + 世界旋转，也可用 `Camera.lookAt(...)` 覆盖朝向；启用 `lookAt` 时相机世界的 forward/up 由实际视图矩阵同步反算，供音频监听器等系统使用。

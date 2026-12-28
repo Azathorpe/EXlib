@@ -32,6 +32,7 @@ import static org.lwjgl.opengl.GL13C.GL_TEXTURE0;
 import static org.lwjgl.opengl.GL13C.glActiveTexture;
 import static org.lwjgl.opengl.GL15C.GL_ARRAY_BUFFER;
 import static org.lwjgl.opengl.GL15C.GL_DYNAMIC_DRAW;
+import static org.lwjgl.opengl.GL15C.GL_STATIC_DRAW;
 import static org.lwjgl.opengl.GL20C.*;
 
 /**
@@ -285,7 +286,7 @@ class RenderQueue {
     }
 
     /**
-     * 动态合批条件：无 MODEL uniform、无 EBO、每个 VBO 只含一个紧密排列的 float 属性且保留 CPU 数据
+     * 动态合批条件：无 MODEL uniform、静态 VBO、每个 VBO 只含一个紧密排列的 float 属性且保留 CPU 数据
      */
     private boolean canDynamicBatch(RenderItem item) {
         Program program = item.program;
@@ -298,6 +299,9 @@ class RenderQueue {
 
         boolean hasPosition = false;
         for (VBO vbo : geometry.getVbos()) {
+            // 动态缓冲（非 GL_STATIC_DRAW）跳过动态合批，避免每帧重复 CPU 合并与数据同步问题
+            if (vbo.getUsage() != GL_STATIC_DRAW)
+                return false;
             float[] data = vbo.getCpuData();
             if (data == null)
                 return false;
@@ -308,7 +312,7 @@ class RenderQueue {
             if (vap.getType() != GL_FLOAT || vap.getStride() != 0
                     || vap.getOffset() != 0 || vap.getDivisor() != 0)
                 return false;
-            if (data.length % vap.getSize() != 0)
+            if (vbo.getCpuFloatCount() % vap.getSize() != 0)
                 return false;
             if (vap.getIndex() == VertexFormat.POSITION && vap.getSize() >= 3)
                 hasPosition = true;

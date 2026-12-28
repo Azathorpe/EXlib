@@ -22,7 +22,7 @@ public class Geometry {
     private final VAO vao;
     private final List<VBO> vbos = new ArrayList<>();
     private final EBO ebo;
-    private final int vertexCount;
+    private int vertexCount;
 
     private int primitive = GL_TRIANGLES;
     private boolean disposed = false;
@@ -173,13 +173,14 @@ public class Geometry {
                         || vap.getStride() != 0 || vap.getOffset() != 0)
                     continue;
                 int components = vap.getSize();
-                if (data.length < components)
+                int limit = Math.min(vbo.getCpuFloatCount(), data.length);
+                if (limit < components)
                     return false;
                 float minX = Float.POSITIVE_INFINITY, minY = Float.POSITIVE_INFINITY,
                         minZ = Float.POSITIVE_INFINITY;
                 float maxX = Float.NEGATIVE_INFINITY, maxY = Float.NEGATIVE_INFINITY,
                         maxZ = Float.NEGATIVE_INFINITY;
-                for (int i = 0; i + 2 < data.length; i += components) {
+                for (int i = 0; i + 2 < limit; i += components) {
                     float x = data[i], y = data[i + 1], z = data[i + 2];
                     if (x < minX) minX = x;
                     if (y < minY) minY = y;
@@ -188,11 +189,75 @@ public class Geometry {
                     if (y > maxY) maxY = y;
                     if (z > maxZ) maxZ = z;
                 }
+                if (minX > maxX)
+                    return false;
                 setBounds3D(minX, minY, minZ, maxX, maxY, maxZ);
                 return true;
             }
         }
         return false;
+    }
+
+    /**
+     * 更新位置顶点数据并重建顶点数与 3D 包围盒（用于动态几何体）
+     * <p>
+     * 要求 Geometry 中存在位置属性 VBO，且该 VBO 使用动态用途（GL_DYNAMIC_DRAW）。
+     * 更新后会自动跳过动态合批，直接按物体绘制。
+     *
+     * @param positions  新位置数据（紧密排列的 vec3）
+     * @param floatCount 有效 float 数量
+     */
+    public void updateVertices(float[] positions, int floatCount) {
+        for (int i = 0; i < vbos.size(); i++) {
+            VBO vbo = vbos.get(i);
+            int components = positionComponents(vbo);
+            if (components <= 0)
+                continue;
+            if (floatCount < 0 || floatCount % components != 0)
+                throw new IllegalArgumentException("floatCount must be a multiple of position components");
+            vbo.updateData(positions, floatCount);
+            this.vertexCount = floatCount / components;
+            computeBounds3D();
+            return;
+        }
+        throw new IllegalStateException("Geometry has no position attribute VBO");
+    }
+
+    /**
+     * 按流索引更新指定 VBO 的顶点数据；若该 VBO 含位置属性，同时更新顶点数与 3D 包围盒
+     */
+    public void updateVertexData(int streamIndex, float[] data, int floatCount) {
+        if (streamIndex < 0 || streamIndex >= vbos.size())
+            throw new IllegalArgumentException("Invalid vertex stream index: " + streamIndex);
+        VBO vbo = vbos.get(streamIndex);
+        int components = positionComponents(vbo);
+        if (components > 0 && (floatCount < 0 || floatCount % components != 0))
+            throw new IllegalArgumentException("floatCount must be a multiple of position components");
+        vbo.updateData(data, floatCount);
+        if (components > 0) {
+            this.vertexCount = floatCount / components;
+            computeBounds3D();
+        }
+    }
+
+    /**
+     * 更新索引缓冲（用于动态几何体）
+     */
+    public void updateIndices(int[] indices) {
+        if (ebo == null)
+            throw new IllegalStateException("Geometry has no EBO");
+        vao.bindVAO();
+        ebo.updateIndices(indices);
+        ebo.upload();
+        vao.unbindVAO();
+    }
+
+    private static int positionComponents(VBO vbo) {
+        for (VertexAttribPointer vap : vbo.getVap()) {
+            if (vap.getIndex() == VertexFormat.POSITION && vap.getSize() >= 3)
+                return vap.getSize();
+        }
+        return -1;
     }
 
     public boolean hasBounds3D() {

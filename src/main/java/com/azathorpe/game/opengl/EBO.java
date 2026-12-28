@@ -13,11 +13,11 @@ import static org.lwjgl.opengl.GL15C.*;
  */
 public class EBO {
     private final int id;
-    private final int indexCount;
-    private final int indexType;
+    private int indexCount;
+    private int indexType;
     private final int usage;
-    private final int[] intData;
-    private final short[] shortData;
+    private int[] intData;
+    private short[] shortData;
 
     public EBO(int[] indices) {
         this(indices, GL_STATIC_DRAW);
@@ -43,6 +43,18 @@ public class EBO {
         this.indexCount = indices.length;
         this.indexType = GL_UNSIGNED_SHORT;
         this.usage = usage;
+    }
+
+    /**
+     * 替换索引数据（需要随后在所属 VAO 绑定期间调用 {@link #upload()} 上传）
+     */
+    public void updateIndices(int[] indices) {
+        if (indices == null)
+            throw new IllegalArgumentException("Indices cannot be null");
+        this.intData = indices;
+        this.shortData = null;
+        this.indexCount = indices.length;
+        this.indexType = GL_UNSIGNED_INT;
     }
 
     /**
