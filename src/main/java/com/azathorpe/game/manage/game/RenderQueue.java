@@ -49,17 +49,51 @@ class RenderQueue {
             .thenComparingInt(item -> textureId(item.texture))
             .thenComparing(item -> item.batchKey);
 
-    private static final Comparator<RenderItem> ITEM_ORDER = (a, b) -> {
-        // 非透明物体先绘制，透明物体按距离由远到近绘制
-        if (a.transparent != b.transparent)
-            return a.transparent ? 1 : -1;
-        if (a.transparent) {
-            int distanceOrder = Float.compare(b.depthSquared, a.depthSquared);
+    private static final Comparator<RenderItem> ITEM_ORDER = (a, b) ->
+            compareRenderOrder(a.transparent, a.depthSquared,
+                    a.program.getProgramId(), textureId(a.texture), a.batchKey,
+                    b.transparent, b.depthSquared,
+                    b.program.getProgramId(), textureId(b.texture), b.batchKey);
+
+    /**
+     * 比较两个渲染项的绘制顺序：非透明在前，透明按距离由远到近，其次按 Program/Texture/合批键
+     */
+    static int compareRenderOrder(boolean transparentA, float depthA,
+                                  int programA, int textureA, String batchKeyA,
+                                  boolean transparentB, float depthB,
+                                  int programB, int textureB, String batchKeyB) {
+        if (transparentA != transparentB)
+            return transparentA ? 1 : -1;
+        if (transparentA) {
+            int distanceOrder = Float.compare(depthB, depthA);
             if (distanceOrder != 0)
                 return distanceOrder;
         }
-        return SORT_ORDER.compare(a, b);
-    };
+        int cmp = Integer.compare(programA, programB);
+        if (cmp != 0)
+            return cmp;
+        cmp = Integer.compare(textureA, textureB);
+        if (cmp != 0)
+            return cmp;
+        if (batchKeyA == null)
+            return batchKeyB == null ? 0 : -1;
+        if (batchKeyB == null)
+            return 1;
+        return batchKeyA.compareTo(batchKeyB);
+    }
+
+    /**
+     * 构建动态合批的顶点布局键（纯函数，便于单元测试）
+     */
+    static String buildLayoutKey(int primitive, int[] attribIndices, int[] attribSizes, boolean indexed) {
+        StringBuilder sb = new StringBuilder();
+        sb.append(primitive);
+        for (int i = 0; i < attribIndices.length; i++)
+            sb.append('|').append(attribIndices[i]).append(',').append(attribSizes[i]);
+        if (indexed)
+            sb.append("|idx");
+        return sb.toString();
+    }
 
     private final List<RenderItem> items = new ArrayList<>();
     private final Deque<RenderItem> pool = new ArrayDeque<>();
@@ -283,16 +317,15 @@ class RenderQueue {
     }
 
     private String computeLayoutKey(Geometry geometry) {
-        StringBuilder sb = new StringBuilder();
-        sb.append(geometry.getPrimitive());
-        for (VBO vbo : geometry.getVbos()) {
-            VertexAttribPointer vap = vbo.getVap().get(0);
-            sb.append('|').append(vap.getIndex()).append(',').append(vap.getSize());
+        int count = geometry.getVbos().size();
+        int[] indices = new int[count];
+        int[] sizes = new int[count];
+        for (int i = 0; i < count; i++) {
+            VertexAttribPointer vap = geometry.getVbos().get(i).getVap().get(0);
+            indices[i] = vap.getIndex();
+            sizes[i] = vap.getSize();
         }
-        // 索引与非索引几何体使用独立的动态缓冲
-        if (geometry.getEbo() != null)
-            sb.append("|idx");
-        return sb.toString();
+        return buildLayoutKey(geometry.getPrimitive(), indices, sizes, geometry.getEbo() != null);
     }
 
     /**

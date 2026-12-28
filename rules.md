@@ -168,6 +168,7 @@
 
 - 每次修改后必须编译验证并运行验证，不能测试时要在回复里明确说明原因。
 - 本环境没有 `mvn` 命令时，可用 `javac` 配合 `~/.m2` 中 LWJGL 3.4.3 等依赖编译 `src/main/java` 全部源码进行验证。
+- 正式单元测试位于 `src/test/java`，使用 JUnit 4（`pom.xml` 中 test 作用域依赖）：覆盖 CameraSystem 数学/多摄像机/跟随、音频 WAV/MP3 解码、RenderQueue 排序与合批键、PhysicsSystem 回调/层过滤/Swept AABB/刚体解算、时间步长与 Transform 层级矩阵；核心逻辑测试不依赖 OpenGL 上下文，可用 `JUnitCore` 直接运行。新增引擎核心规则时应同步补充对应测试。
 - 引擎/UI 改动优先在真实显示环境（`DISPLAY=:0`）启动窗口，用 `xdotool` 模拟输入并用 `import` 截图做像素校验；涉及资源路径时用资源冒烟测试确认 classpath 与本地回退都能读取。
 - 临时测试脚本、编译产物、截图放在 `/tmp`，不要提交到仓库；不在 `src/main/resources` 中放测试残留。
 - 验证至少覆盖：编译通过、启动无异常、改动涉及的核心交互路径（如点击、层级、resize、文字颜色、渲染顺序）。
@@ -184,5 +185,4 @@
 
 ## 13. 当前待改进方向（优先级参考）
 
-1. 自动化测试：将 CameraSystem 数学、音频解码、RenderQueue 排序/合批、PhysicsSystem 碰撞、时间步长/Transform 矩阵等已有验证整理为正式测试。
-2. 补全 Arkanoid：`MapLoader`、关卡文件解析、道具效果等（在遵守上述规则前提下实现）。
+1. 补全 Arkanoid：`MapLoader`、关卡文件解析、道具效果等（在遵守上述规则前提下实现）。
