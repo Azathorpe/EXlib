@@ -12,6 +12,7 @@ public class PongGame extends Game {
     @Override
     public void init() {
         getSceneManager().setScene(new MenuScene(this));
+        getAudioSystem().playMusic("music/bgm.mp3", true, 0.5f);
     }
 
     public static void main(String[] args) {

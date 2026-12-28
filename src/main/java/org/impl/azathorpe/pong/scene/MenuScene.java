@@ -28,6 +28,7 @@ public class MenuScene extends Scene {
 
         menu.add(new UIButton((float) width / 2 - 200, (float) height / 3 - 100, 400, 200, new Texture("img/start.png")) {{
             setOnClick(() -> {
+                game.getAudioSystem().playSound("sounds/huh.mp3", 0.7f, 1f);
                 // GOTO GAME
                 game.getSceneManager().switchScene(new GameScene(game));
 
@@ -38,6 +39,7 @@ public class MenuScene extends Scene {
 
         menu.add(new UIButton((float) width / 2 - 200, (float) height / 3 + 100, 400, 200, new Texture("img/quit.png")) {{
             setOnClick(() -> {
+                game.getAudioSystem().playSound("sounds/huh.mp3", 0.7f, 1f);
                 glfwSetWindowShouldClose(game.getWindowHandle(), true);
                 System.out.println("EXIT");
             });

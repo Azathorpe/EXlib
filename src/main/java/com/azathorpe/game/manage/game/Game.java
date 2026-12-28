@@ -3,6 +3,7 @@ package com.azathorpe.game.manage.game;
 import com.azathorpe.game.gameobj.GameObject;
 import com.azathorpe.game.opengl.GeometryCache;
 import com.azathorpe.game.opengl.shader.ProgramCache;
+import com.azathorpe.game.system.audio.AudioSystem;
 import com.azathorpe.game.system.ui.UISystem;
 import com.azathorpe.utils.io.TextureLoader;
 import com.azathorpe.game.system.ui.debug.DebugUI;
@@ -32,6 +33,7 @@ public abstract class Game extends GameObject implements IGame {
     final Window window = new Window();
     final Input input = new Input();
     final UISystem uiSystem = new UISystem();
+    final AudioSystem audioSystem = new AudioSystem();
     Font font;
 
     boolean debug = false;
@@ -49,6 +51,8 @@ public abstract class Game extends GameObject implements IGame {
         window.run();
         // 保存静态Game
         GL.createCapabilities();
+        // 初始化音频系统（无设备时自动降级）
+        audioSystem.init();
         sceneManager.setScene(new Scene.defaultScene(this, "default-scene-0"));
 
         // 设置视点
@@ -111,6 +115,7 @@ public abstract class Game extends GameObject implements IGame {
             input.update(this);
             uiSystem.update(window, getCurrentScene());   // 读鼠标、更新 hover、分发 click
             getCurrentScene().update(this);         // 世界逻辑
+            audioSystem.update();                   // 音频更新：淡入淡出与 voice 回收
 
             // 2. 再渲染：世界 pass（深度测试开）→ UI pass（内部关深度）
             getCurrentScene().render();                    // 用深度
@@ -163,6 +168,7 @@ public abstract class Game extends GameObject implements IGame {
         GeometryCache.disposeAll();
         ProgramCache.clear();
         TextureLoader.disposeAll();
+        audioSystem.shutdown();
         window.quit();
     }
 
@@ -189,6 +195,10 @@ public abstract class Game extends GameObject implements IGame {
     @Override
     public UISystem getUISystem() {
         return uiSystem;
+    }
+
+    public AudioSystem getAudioSystem() {
+        return audioSystem;
     }
 
     @Override

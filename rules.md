@@ -21,6 +21,7 @@
   - `game.gameobj.components`：`BoxCollider2D`、`UpdateComponent`、`MouseInteractive`、`Camera`。
 - `game.opengl`：`VAO`、`VBO`、`EBO`、`Geometry`、`GeometryCache`、`MeshFactory`、`VertexFormat`、`VertexAttribPointer`；`game.opengl.shader`：`Shader`、`VertexShader`、`FragmentShader`、`Program`、`ProgramCache`、`Texture`。
 - `game.system`：`PhysicsSystem`、`CollisionPair`、`CameraSystem`。
+- `game.system.audio`：`AudioSystem`、`AudioClip`、`AudioHandle`、`AudioDecoder`、`WavDecoder`、`OggDecoder`、`Mp3Decoder`。
 - `game.system.ui`：`UISystem`、`UIRenderer`、`UIElement`、`UILayer`、`UIInput`、`UIInputEvent`、`UIMouseType`。
   - `game.system.ui.uis`：`UIButton`、`UILabelButton`、`UIImage`、`UIText`、`UIPanel`、`UIProgressBar`、`UISlider`、`UIToggle`、`UIInputField`。
   - `game.system.ui.font`：`Font`、`Glyph`。
@@ -76,9 +77,12 @@
 - `CameraSystem.update(scene)` 在 `Scene.update` 的逻辑/物理更新之后、渲染之前调用；自动正交（`setOrthographicSize`）与自动透视（`setPerspective`）按当前视口自动计算宽高比，固定正交使用 `setOrthographicBounds`。
 - 派生矩阵只通过 `CameraSystem.getViewProjection(dest)` 等复制接口读取；世界鼠标拾取统一使用 `CameraSystem.screenToWorld(...)`，不要从外部直接改投影矩阵。
 - 纯 UI 场景可以不创建摄像机，此时 `Scene.render` 跳过世界渲染；UI 仍由 `UISystem` 独立渲染。
+- 音频系统为全局独立系统，由 `Game` 持有并通过 `game.getAudioSystem()` 调用；支持 WAV、OGG Vorbis、MP3（JLayer），音频资源放在 `music/`、`sounds/` 等目录下；设备不可用时自动降级为无操作，不得让游戏崩溃。
+- `Game.quit()` 负责调用 `AudioSystem.shutdown()` 释放 OpenAL source、buffer、context 与 device；业务层不要自行绕过系统释放音频资源。
 - 资源统一放在 `src/main/resources/` 下，代码中只使用相对 classpath 根的路径，例如：
   - `img/brick.png`、`img/start.png`
   - `font/advent.ttf`
+  - `music/bgm.mp3`、`sounds/huh.mp3`
   - `VertexShader/...`、`FragmentShader/...`、`shaders/...`
   - `img/kraken.obj`
 - 禁止写死 `/home/...` 等绝对路径；所有资源读取必须经过 `Resources`（文本/字节/流/直接缓冲区）。
@@ -174,3 +178,4 @@
 7. 资源生命周期完善：场景切换但未 dispose 时的旧场景资源回收、共享缓存的分场景引用计数与资源热重载。
 8. 补全 Arkanoid：`MapLoader`、关卡文件解析、道具效果等（在遵守上述规则前提下实现）。
 9. 摄像机系统扩展：多摄像机同时渲染、分屏/视口区域、渲染层过滤、跟随/平滑/震动组件与视锥平面缓存等按需扩展（当前只启用单个最高优先级主摄像机）。
+10. 音频扩展：大文件 BGM 流式播放、3D 定位音源与监听器同步、`AudioSource` 组件、音量设置持久化与热重载（当前 BGM 整曲解码到内存播放）。

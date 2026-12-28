@@ -14,6 +14,7 @@ public class Arkanoid extends Game {
                 "VertexShader/MainVertexShaderInstanced.GLSL",
                 "FragmentShader/MainFragmentShaderInstanced.GLSL");
         getSceneManager().switchScene(new GameScene(this));
+        getAudioSystem().playMusic("music/bgm.mp3", true, 0.5f);
         System.out.println(this.getCurrentScene().getIdentifier() + " initialized.");
     }
 

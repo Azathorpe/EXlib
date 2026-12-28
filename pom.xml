@@ -116,6 +116,12 @@
             <classifier>${native.target}</classifier>
             <scope>runtime</scope>
         </dependency>
+        <!-- MP3 解码 -->
+        <dependency>
+            <groupId>com.googlecode.soundlibs</groupId>
+            <artifactId>jlayer</artifactId>
+            <version>1.0.1.4</version>
+        </dependency>
         <!--调试工具-->
         <dependency>
             <groupId>io.github.spair</groupId>
