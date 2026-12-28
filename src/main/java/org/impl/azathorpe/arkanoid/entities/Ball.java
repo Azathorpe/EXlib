@@ -140,10 +140,10 @@ public class Ball extends GameObject {
                     pos.y = bound;
                     direction.y = -direction.y;
                 }
-                if (pos.y < -bound) {
-                    pos.y = -bound;
-                    direction.y = -direction.y;
-                }
+//                if (pos.y < -bound) {
+//                    pos.y = -bound;
+//                    direction.y = -direction.y;
+//                }
                 // 左右边界得分/重置（或反弹）
                 if (pos.x > 1.0f || pos.x < -1.0f)
                     direction.x = -direction.x;
