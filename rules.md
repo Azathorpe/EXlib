@@ -14,12 +14,12 @@
 
 引擎代码（`src/main/java/com/azathorpe`）：
 
-- `game.manage.game`：`Game`、`IGame`、`Scene`、`SceneManager`、`Window`、`Input`、`Camera`。
+- `game.manage.game`：`Game`、`IGame`、`Scene`、`SceneManager`、`Window`、`Input`、`Camera`、`RenderQueue`、`RenderItem`。
 - `game.manage`：`MousePicker`、`Prefab`；`game.manage.debugger`：`DebugRenderer`。
 - `game.gameobj`：`GameObject`、`Component`。
   - `game.gameobj.components.base`：`Transform`、`Mesh`、`Material`。
   - `game.gameobj.components`：`BoxCollider2D`、`UpdateComponent`、`MouseInteractive`。
-- `game.opengl`：`VAO`、`VBO`、`VertexAttribPointer`；`game.opengl.shader`：`Shader`、`VertexShader`、`FragmentShader`、`Program`、`Texture`。
+- `game.opengl`：`VAO`、`VBO`、`EBO`、`Geometry`、`GeometryCache`、`MeshFactory`、`VertexFormat`、`VertexAttribPointer`；`game.opengl.shader`：`Shader`、`VertexShader`、`FragmentShader`、`Program`、`ProgramCache`、`Texture`。
 - `game.system`：`PhysicsSystem`、`CollisionPair`。
 - `game.system.ui`：`UISystem`、`UIRenderer`、`UIElement`、`UILayer`、`UIInput`、`UIInputEvent`、`UIMouseType`。
   - `game.system.ui.uis`：`UIButton`、`UILabelButton`、`UIImage`、`UIText`、`UIPanel`、`UIProgressBar`、`UISlider`、`UIToggle`、`UIInputField`。
@@ -63,11 +63,14 @@
   - 不要在帧中途直接替换当前场景。
 - 销毁物体使用 `Scene.disposeGameObject(...)`，在帧末统一移除；不要直接修改正在遍历的列表。
 - 相机由场景持有，每个场景显式设置投影和视图；2D 游戏使用正交投影（常用归一化可视区 `[-1,1]` 或按宽高比修正）。
-- 场景 `dispose(Game)` 要清理物体、UI、按键回调；释放 OpenGL/字体等资源由 `Game.quit()` 统一处理（现状 `dispose` 只清列表，待改进）。
+- 场景 `dispose(Game)` 要清理物体、UI、按键回调，并释放物体自持的 `Mesh` GPU 资源、渲染队列动态合批缓冲和调试渲染器；程序退出由 `Game.quit()` 统一回收共享几何体、Program 与纹理缓存。
 
 ## 5. 渲染与资源
 
 - 场景物体渲染需同时具备 `Transform`、`Mesh`、`Material`，三者缺一不渲染。
+- 场景渲染统一走 `RenderQueue`：按 Program → Texture → 合批键排序绘制，缓存 GL 状态，支持 2D 包围盒视锥剔除；不要绕过队列直接提交绘制。
+- 共享几何体通过 `GeometryCache` / `MeshFactory` 获取，顶点属性统一使用 `VertexFormat` 约定（location 0 位置、1 UV/顶点色、2 法线；实例属性 2-6）。
+- 绘制路径：普通索引绘制、GPU 实例化（Program 通过 `ProgramCache.registerInstancedVariant` 注册变体，按 Geometry+Program+Texture 分组）、动态合批（无 EBO/无 `MODEL` uniform、同一顶点布局的物体合并到动态 VBO）。
 - 资源统一放在 `src/main/resources/` 下，代码中只使用相对 classpath 根的路径，例如：
   - `img/brick.png`、`img/start.png`
   - `font/advent.ttf`
@@ -82,8 +85,8 @@
 - 纹理按归一化路径缓存，同一路径只上传一次；不要绕过缓存直接 `glGenTextures` 创建同类资源。
 - 着色器代码同样作为资源放在 `src/main/resources` 并走 `Resources`。
 - 颜色使用 `Farbe`（0-255）或 `FarbeN`（0-1），常用颜色取 `Pal`。
-- 引擎内部组件/材质应逐步共享 `Program`（待改进）；业务代码不要为每个实体重复手写着色器逻辑。
-- 清理资源时由所属管理器统一释放（`UIRenderer.dispose`、`Font.dispose` 等），不要重复释放被缓存的纹理。
+- 引擎内部组件/材质必须通过 `ProgramCache` 共享 `Program`；业务代码不要为每个实体重复创建或手写着色器逻辑。
+- 清理资源时由所属管理器统一释放（`Game.quit` 释放当前场景、`GeometryCache.disposeAll`、`ProgramCache.clear`、`TextureLoader.disposeAll`、`UIRenderer.dispose`、`Font.dispose` 等），不要重复释放被共享/缓存的资源。
 
 ## 6. UI 规范
 
@@ -159,9 +162,9 @@
 
 1. 时间系统：主循环提供 `deltaTime`，可配合固定步长更新（保持现有 `UpdateComponent.input(Game)` 兼容）。
 2. `Scene.update` 遍历每个物体的全部 `UpdateComponent`；`Transform` 支持父子层级变换。
-3. `Program`/材质缓存，减少每个实体重复编译着色器。
-4. 碰撞顺序确定化、高速穿透处理。
-5. `MOUSE_ENTER`/`MOUSE_EXIT` 事件真正分发；UI 更新使用真实 `dt`。
-6. 字体多页图集、按脏区域增量上传；UI 裁剪/布局扩展。
-7. 资源生命周期完善：`Scene.dispose` 释放物体持有的 GPU 资源，纹理缓存统一回收策略。
+3. 碰撞顺序确定化、高速穿透处理。
+4. `MOUSE_ENTER`/`MOUSE_EXIT` 事件真正分发；UI 更新使用真实 `dt`。
+5. 字体多页图集、按脏区域增量上传；UI 裁剪/布局扩展。
+6. 渲染能力扩展：动态合批目前仅支持无 EBO、无 `MODEL` uniform、单属性 VBO 的几何体，可按需扩展索引合批、法线/切空间变换与更多内置几何体。
+7. 资源生命周期完善：场景切换但未 dispose 时的旧场景资源回收、共享缓存的分场景引用计数与资源热重载。
 8. 补全 Arkanoid：`MapLoader`、关卡文件解析、道具效果等（在遵守上述规则前提下实现）。
