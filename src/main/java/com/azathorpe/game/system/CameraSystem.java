@@ -60,6 +60,8 @@ public class CameraSystem {
     private final Vector4f row1 = new Vector4f();
     private final Vector4f row2 = new Vector4f();
     private final Vector4f row3 = new Vector4f();
+    private final Vector3f tempRayOrigin = new Vector3f();
+    private final Vector3f tempRayDirection = new Vector3f();
 
     // 逻辑窗口尺寸（用于屏幕坐标转换与宽高比计算）
     private int viewportWidth = 800;
@@ -363,8 +365,65 @@ public class CameraSystem {
      * 屏幕坐标转换为指定 z 平面上的世界坐标点（考虑活动摄像机归一化视口）
      */
     public Vector3f screenToWorld(double screenX, double screenY, float planeZ, Vector3f dest) {
-        if (activeCamera == null || viewportWidth <= 0 || viewportHeight <= 0)
+        if (!computeScreenRay(screenX, screenY, tempRayOrigin, tempRayDirection))
             return dest.set(0f, 0f, planeZ);
+
+        if (Math.abs(tempRayDirection.z) > 1e-6f) {
+            float t = (planeZ - tempRayOrigin.z) / tempRayDirection.z;
+            dest.set(tempRayOrigin.x + tempRayDirection.x * t,
+                    tempRayOrigin.y + tempRayDirection.y * t,
+                    planeZ);
+        } else {
+            dest.set(tempRayOrigin.x, tempRayOrigin.y, planeZ);
+        }
+        return dest;
+    }
+
+    /**
+     * 根据屏幕坐标构建世界空间射线（不分配临时对象）
+     * <p>
+     * 原点位于近裁剪平面上的对应点，方向已归一化，可用于地面/高度层拾取与射线求交。
+     *
+     * @param screenX 屏幕 x（逻辑窗口坐标，左上角为原点）
+     * @param screenY 屏幕 y
+     * @param origin  输出射线原点
+     * @param direction 输出归一化射线方向
+     * @return 是否存在可用的活动摄像机
+     */
+    public boolean screenRay(double screenX, double screenY, Vector3f origin, Vector3f direction) {
+        return computeScreenRay(screenX, screenY, origin, direction);
+    }
+
+    /**
+     * 屏幕坐标转换为水平平面 y = planeY 上的世界坐标点（用于 3D 地面/高度层拾取）
+     * <p>
+     * 当射线与平面几乎平行时，返回射线原点在目标高度层上的投影。
+     */
+    public Vector3f screenToWorldOnPlaneY(double screenX, double screenY, float planeY, Vector3f dest) {
+        if (!computeScreenRay(screenX, screenY, tempRayOrigin, tempRayDirection))
+            return dest.set(0f, planeY, 0f);
+
+        if (Math.abs(tempRayDirection.y) > 1e-6f) {
+            float t = (planeY - tempRayOrigin.y) / tempRayDirection.y;
+            dest.set(tempRayOrigin.x + tempRayDirection.x * t,
+                    planeY,
+                    tempRayOrigin.z + tempRayDirection.z * t);
+        } else {
+            dest.set(tempRayOrigin.x, planeY, tempRayOrigin.z);
+        }
+        return dest;
+    }
+
+    /**
+     * 将屏幕坐标转换为世界空间射线，写入调用方提供的 origin 与 dir
+     *
+     * @return 是否成功；无活动摄像机时写入原点 (0,0,0)、方向 (0,0,-1) 并返回 false
+     */
+    private boolean computeScreenRay(double screenX, double screenY, Vector3f origin, Vector3f dir) {
+        origin.set(0f, 0f, 0f);
+        dir.set(0f, 0f, -1f);
+        if (activeCamera == null || viewportWidth <= 0 || viewportHeight <= 0)
+            return false;
 
         float ndcX;
         float ndcY;
@@ -394,17 +453,13 @@ public class CameraSystem {
         if (tempFar.w != 0f)
             tempFar.div(tempFar.w);
 
-        float dx = tempFar.x - tempNear.x;
-        float dy = tempFar.y - tempNear.y;
-        float dz = tempFar.z - tempNear.z;
-
-        if (Math.abs(dz) > 1e-6f) {
-            float t = (planeZ - tempNear.z) / dz;
-            dest.set(tempNear.x + dx * t, tempNear.y + dy * t, planeZ);
-        } else {
-            dest.set(tempNear.x, tempNear.y, planeZ);
-        }
-        return dest;
+        origin.set(tempNear.x, tempNear.y, tempNear.z);
+        dir.set(tempFar.x - tempNear.x, tempFar.y - tempNear.y, tempFar.z - tempNear.z);
+        if (dir.lengthSquared() > 1e-12f)
+            dir.normalize();
+        else
+            dir.set(0f, 0f, -1f);
+        return true;
     }
 
     /**

@@ -82,6 +82,7 @@
 - `CameraSystem.update(scene)` 在 `Scene.update` 的逻辑/物理更新之后、渲染之前调用；自动正交（`setOrthographicSize`）与自动透视（`setPerspective`）按各摄像机实际视口的帧缓冲像素宽高比自动计算，固定正交使用 `setOrthographicBounds`。
 - 必须区分逻辑窗口尺寸（`setViewportSize`，用于鼠标屏幕坐标与归一化视口换算）与帧缓冲像素尺寸（`setFramebufferSize`，用于 `glViewport`/`glScissor` 与投影宽高比）：`Scene.render` 只能使用 `CameraSystem.getFramebufferWidth/Height()` 做像素级视口映射；`Game` 的 framebuffer 回调同步帧缓冲尺寸，window 尺寸回调同步逻辑窗口尺寸，避免 HiDPI/缩放屏画面只占窗口一角。
 - 派生矩阵只通过 `CameraSystem.getViewProjection(dest)` 等复制接口读取；世界鼠标拾取统一使用 `CameraSystem.screenToWorld(...)`，不要从外部直接改投影矩阵。
+- 3D 拾取使用 `CameraSystem.screenRay(screenX, screenY, origin, direction)` 获取世界空间射线，使用 `screenToWorldOnPlaneY(screenX, screenY, planeY, dest)` 求屏幕射线与水平高度层的交点，不要自行反算矩阵。
 - 纯 UI 场景可以不创建摄像机，此时 `Scene.render` 跳过世界渲染；UI 仍由 `UISystem` 独立渲染。
 - 音频系统为全局独立系统，由 `Game` 持有并通过 `game.getAudioSystem()` 调用；支持 WAV、OGG Vorbis、MP3（JLayer），音频资源放在 `music/`、`sounds/` 等目录下；设备不可用时自动降级为无操作，不得让游戏崩溃。
 - 音效按需整段缓存为共享 `AudioClip`；背景音乐使用后台线程分块解码（`MusicStream` + OpenAL queued buffers）流式播放，禁止把整首 BGM 一次性解码到内存；解码线程不直接调用 OpenAL，buffer 上传与队列维护在主线程 `AudioSystem.update()` 完成。

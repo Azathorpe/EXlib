@@ -182,4 +182,56 @@ public class CameraSystemTest {
         assertNotEquals(0f, vp.m00(), 1e-6f);
         assertNotEquals(0f, vp.m11(), 1e-6f);
     }
+
+    @Test
+    public void perspectiveScreenRayAndPlaneYPicking() {
+        Scene scene = new Scene(game, "camera-ray");
+        Transform camTransform = new Transform();
+        camTransform.position.set(0f, 5f, 10f);
+        Camera camera = new Camera().setPerspective((float) Math.toRadians(60.0), 0.1f, 100f);
+        camera.lookAt(new Vector3f(0f, 0f, 0f), new Vector3f(0f, 1f, 0f));
+        addCamera(scene, camTransform, camera);
+
+        CameraSystem cs = scene.getCameraSystem();
+        cs.setViewportSize(800, 600);
+        cs.update(scene, 0f);
+
+        // 屏幕中心射线方向应指向相机朝向（从 (0,5,10) 指向原点）
+        Vector3f origin = new Vector3f();
+        Vector3f dir = new Vector3f();
+        assertTrue(cs.screenRay(400, 300, origin, dir));
+        assertEquals(1f, dir.length(), 1e-4f);
+        assertEquals(0f, dir.x, 1e-4f);
+        assertEquals(-5f / (float) Math.sqrt(125f), dir.y, 1e-4f);
+        assertEquals(-10f / (float) Math.sqrt(125f), dir.z, 1e-4f);
+
+        // 屏幕中心射线与 y=0 平面交于世界原点
+        Vector3f hit = cs.screenToWorldOnPlaneY(400, 300, 0f, new Vector3f());
+        assertEquals(0f, hit.x, 1e-3f);
+        assertEquals(0f, hit.y, 1e-6f);
+        assertEquals(0f, hit.z, 1e-3f);
+
+        // 任取高度层上的世界点，投影回屏幕再拾取应还原同一坐标
+        Vector3f worldPoint = new Vector3f(2f, 0f, -1f);
+        Vector3f screenPoint = cs.worldToScreen(worldPoint, new Vector3f());
+        Vector3f picked = cs.screenToWorldOnPlaneY(screenPoint.x, screenPoint.y, 0f, new Vector3f());
+        assertEquals(worldPoint.x, picked.x, 1e-3f);
+        assertEquals(worldPoint.y, picked.y, 1e-6f);
+        assertEquals(worldPoint.z, picked.z, 1e-3f);
+
+        // 不同高度层：y=2 平面拾取
+        Vector3f elevated = new Vector3f(1.5f, 2f, 2f);
+        Vector3f elevatedScreen = cs.worldToScreen(elevated, new Vector3f());
+        Vector3f pickedElevated = cs.screenToWorldOnPlaneY(
+                elevatedScreen.x, elevatedScreen.y, 2f, new Vector3f());
+        assertEquals(elevated.x, pickedElevated.x, 1e-3f);
+        assertEquals(2f, pickedElevated.y, 1e-6f);
+        assertEquals(elevated.z, pickedElevated.z, 1e-3f);
+
+        // 无摄像机时返回 false，并写入默认原点/方向
+        CameraSystem empty = new CameraSystem();
+        assertFalse(empty.screenRay(400, 300, origin, dir));
+        assertEquals(0f, origin.length(), 1e-6f);
+        assertEquals(-1f, dir.z, 1e-6f);
+    }
 }
