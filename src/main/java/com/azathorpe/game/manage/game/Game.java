@@ -2,6 +2,7 @@ package com.azathorpe.game.manage.game;
 
 import com.azathorpe.game.gameobj.GameObject;
 import com.azathorpe.game.opengl.GeometryCache;
+import com.azathorpe.game.opengl.ResourceManager;
 import com.azathorpe.game.opengl.shader.ProgramCache;
 import com.azathorpe.game.system.audio.AudioSystem;
 import com.azathorpe.game.system.ui.UISystem;
@@ -183,6 +184,7 @@ public abstract class Game extends GameObject implements IGame {
             }
 
             // 销毁标记的物体
+            ResourceManager.update();                 // 延迟卸载无引用的共享资源
             getCurrentScene().removeDisposedGameObject();
             getSceneManager().nxtFrame(this);
 
@@ -210,6 +212,7 @@ public abstract class Game extends GameObject implements IGame {
         GeometryCache.disposeAll();
         ProgramCache.clear();
         TextureLoader.disposeAll();
+        ResourceManager.clear();
         audioSystem.shutdown();
         window.quit();
     }

@@ -21,7 +21,20 @@ public final class GeometryCache {
      * @return 共享几何体
      */
     public static synchronized Geometry getOrCreate(String key, Supplier<Geometry> factory) {
-        return CACHE.computeIfAbsent(key, k -> factory.get());
+        String resourceKey = "geometry:" + key;
+        Geometry geometry = CACHE.computeIfAbsent(key, k -> {
+            Geometry created = factory.get();
+            created.setResourceKey(resourceKey);
+            return created;
+        });
+        ResourceManager.register(resourceKey,
+                () -> {
+                    Geometry removed = CACHE.remove(key);
+                    if (removed != null)
+                        removed.dispose();
+                },
+                null);
+        return geometry;
     }
 
     public static synchronized boolean contains(String key) {
@@ -35,5 +48,6 @@ public final class GeometryCache {
         for (Geometry geometry : CACHE.values())
             geometry.dispose();
         CACHE.clear();
+        ResourceManager.forgetPrefix("geometry:");
     }
 }

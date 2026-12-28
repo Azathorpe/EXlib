@@ -13,15 +13,20 @@ public abstract class Shader {
     private final int shaderId;
     private String shaderSource;
     private final int shaderType;
-
+    private final String resourcePath;
 
     /**
      * @param resourcePath 着色器资源路径（classpath 相对路径，如 "shaders/vertex.GLSL"）
      */
     protected Shader(int shaderType, String resourcePath) {
         this.shaderType = shaderType;
+        this.resourcePath = resourcePath;
         shaderId = glCreateShader(this.shaderType);
         loadShaderFromResource(resourcePath);
+    }
+
+    public String getResourcePath() {
+        return resourcePath;
     }
 
     protected Shader(int shaderType, Path resourcePath) {

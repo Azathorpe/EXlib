@@ -1,5 +1,7 @@
 package com.azathorpe.game.opengl.shader;
 
+import com.azathorpe.game.opengl.ResourceManager;
+
 import java.util.HashMap;
 import java.util.Map;
 
@@ -21,9 +23,33 @@ public final class ProgramCache {
      */
     public static synchronized Program getOrCreate(String vertexShaderPath, String fragmentShaderPath) {
         String key = vertexShaderPath + "|" + fragmentShaderPath;
-        return CACHE.computeIfAbsent(key, k -> new Program(
-                new VertexShader(vertexShaderPath),
-                new FragmentShader(fragmentShaderPath)));
+        String resourceKey = "program:" + key;
+        Program program = CACHE.computeIfAbsent(key, k -> {
+            Program p = new Program(
+                    new VertexShader(vertexShaderPath),
+                    new FragmentShader(fragmentShaderPath));
+            p.setResourceKey(resourceKey);
+            return p;
+        });
+        ResourceManager.register(resourceKey,
+                () -> {
+                    Program removed = CACHE.remove(key);
+                    if (removed != null)
+                        removed.deleteProgram();
+                },
+                () -> {
+                    Program cached = CACHE.get(key);
+                    if (cached != null)
+                        cached.reload();
+                });
+        return program;
+    }
+
+    /**
+     * 手动重载全部已缓存着色器（热重载）
+     */
+    public static int reloadAll() {
+        return ResourceManager.reload("program:");
     }
 
     /**
@@ -52,5 +78,6 @@ public final class ProgramCache {
         for (Program program : CACHE.values())
             program.deleteProgram();
         CACHE.clear();
+        ResourceManager.forgetPrefix("program:");
     }
 }

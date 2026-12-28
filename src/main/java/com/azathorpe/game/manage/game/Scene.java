@@ -8,6 +8,9 @@ import com.azathorpe.game.gameobj.components.base.Material;
 import com.azathorpe.game.gameobj.components.base.Mesh;
 import com.azathorpe.game.gameobj.components.base.Transform;
 import com.azathorpe.game.manage.debugger.DebugRenderer;
+import com.azathorpe.game.opengl.Geometry;
+import com.azathorpe.game.opengl.ResourceManager;
+import com.azathorpe.game.opengl.shader.Program;
 import com.azathorpe.game.opengl.shader.Texture;
 import com.azathorpe.game.system.CameraSystem;
 import com.azathorpe.game.system.PhysicsSystem;
@@ -34,6 +37,8 @@ public class Scene {
     // 每帧复用的碰撞体/更新组件收集缓冲，避免每帧 new ArrayList
     private final List<BoxCollider2D> frameColliders = new ArrayList<>();
     private final List<UpdateComponent> frameUpdateComponents = new ArrayList<>();
+    // 本场景引用过的共享资源 key，dispose 时统一释放引用
+    private final Set<String> trackedResourceKeys = new HashSet<>();
     // 物理系统
     private final PhysicsSystem physics = new PhysicsSystem();
     // 摄像机系统：管理场景中的 Camera 组件与活动摄像机矩阵
@@ -109,7 +114,16 @@ public class Scene {
                 if (transform == null || material == null || mesh == null)
                     continue;
 
-                renderQueue.submit(transform, mesh.getGeometry(), material);
+                Geometry geometry = mesh.getGeometry();
+                ResourceManager.acquire(trackedResourceKeys, geometry.getResourceKey());
+                Program program = material.getProgram();
+                if (program != null)
+                    ResourceManager.acquire(trackedResourceKeys, program.getResourceKey());
+                Texture texture = material.getTexture();
+                if (texture != null)
+                    ResourceManager.acquire(trackedResourceKeys, texture.getResourceKey());
+
+                renderQueue.submit(transform, geometry, material);
             }
             renderQueue.flush();
 
@@ -209,6 +223,10 @@ public class Scene {
             go.getComponentSafely(Mesh.class).ifPresent(Mesh::dispose);
         for (GameObject go : disposeObjects)
             go.getComponentSafely(Mesh.class).ifPresent(Mesh::dispose);
+
+        // 释放本场景对共享资源的引用（引用归零后由 ResourceManager 延迟卸载）
+        ResourceManager.releaseAll(trackedResourceKeys);
+        trackedResourceKeys.clear();
 
         // 释放渲染队列动态合批缓冲、摄像机系统与调试渲染器
         renderQueue.dispose();

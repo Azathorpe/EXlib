@@ -11,11 +11,15 @@ import static org.lwjgl.opengl.GL20C.*;
  */
 public class Program {
     private ArrayList<Shader> shaderRecord = new ArrayList<>();
-    private final int programId;
+    private int programId;
     // uniform location 缓存，避免每帧重复查询
     private final Map<String, Integer> uniformLocations = new HashMap<>();
     // 实例化渲染使用的着色器变体（null 表示不支持实例化）
     private Program instancedVariant;
+    // 用于资源热重载
+    private String vertexShaderPath;
+    private String fragmentShaderPath;
+    private String resourceKey;
 
     public Program() {
         this.programId = glCreateProgram();
@@ -26,6 +30,10 @@ public class Program {
 
         try {
             for (Shader shader : shaders) {
+                if (shader instanceof VertexShader)
+                    this.vertexShaderPath = shader.getResourcePath();
+                else if (shader instanceof FragmentShader)
+                    this.fragmentShaderPath = shader.getResourcePath();
                 // 编译着色器
                 shader.compileShader();
                 // 添加着色器
@@ -113,6 +121,29 @@ public class Program {
 
     public void deleteProgram() {
         glDeleteProgram(programId);
+    }
+
+    /**
+     * 从原始着色器资源重新编译链接，保留同一个 Program 对象引用
+     */
+    public boolean reload() {
+        if (vertexShaderPath == null || fragmentShaderPath == null)
+            return false;
+        Program fresh = new Program(
+                new VertexShader(vertexShaderPath),
+                new FragmentShader(fragmentShaderPath));
+        glDeleteProgram(programId);
+        this.programId = fresh.programId;
+        this.uniformLocations.clear();
+        return true;
+    }
+
+    public String getResourceKey() {
+        return resourceKey;
+    }
+
+    public void setResourceKey(String resourceKey) {
+        this.resourceKey = resourceKey;
     }
 
     public int getProgramId() {

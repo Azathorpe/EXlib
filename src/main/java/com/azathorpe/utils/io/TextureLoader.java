@@ -1,5 +1,6 @@
 package com.azathorpe.utils.io;
 
+import com.azathorpe.game.opengl.ResourceManager;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.system.MemoryStack;
 
@@ -23,11 +24,25 @@ public class TextureLoader {
     private static final Map<String, Integer> textureCache = new HashMap<>();
     private static int defaultTextureId = 0;
 
-    public static int loadTexture(String path) {
+    public static synchronized int loadTexture(String path) {
         String key = Resources.normalize(path);
         Integer cached = textureCache.get(key);
         if (cached != null) return cached;
 
+        int tex = loadTextureInternal(path);
+        textureCache.put(key, tex);
+        String resourceKey = "texture:" + key;
+        ResourceManager.register(resourceKey,
+                () -> {
+                    Integer removed = textureCache.remove(key);
+                    if (removed != null)
+                        glDeleteTextures(removed);
+                },
+                () -> reloadTexture(key, path));
+        return tex;
+    }
+
+    private static int loadTextureInternal(String path) {
         try (MemoryStack stack = MemoryStack.stackPush()) {
             IntBuffer w = stack.mallocInt(1), h = stack.mallocInt(1), ch = stack.mallocInt(1);
             stbi_set_flip_vertically_on_load(true);   // 翻转 y，让图片原点在左下
@@ -54,10 +69,22 @@ public class TextureLoader {
 
             stbi_image_free(data);
             glBindTexture(GL_TEXTURE_2D, 0);
-
-            textureCache.put(key, tex);
             return tex;
         }
+    }
+
+    private static synchronized void reloadTexture(String normalizedKey, String path) {
+        Integer old = textureCache.remove(normalizedKey);
+        if (old != null)
+            glDeleteTextures(old);
+        textureCache.put(normalizedKey, loadTextureInternal(path));
+    }
+
+    /**
+     * 手动重载全部已缓存纹理（热重载）
+     */
+    public static int reloadAll() {
+        return ResourceManager.reload("texture:");
     }
 
     public static int defaultTexture() {
@@ -98,6 +125,7 @@ public class TextureLoader {
                 glDeleteTextures(id);
         }
         textureCache.clear();
+        ResourceManager.forgetPrefix("texture:");
         if (defaultTextureId != 0) {
             glDeleteTextures(defaultTextureId);
             defaultTextureId = 0;

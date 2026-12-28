@@ -26,6 +26,7 @@ public class Geometry {
 
     private int primitive = GL_TRIANGLES;
     private boolean disposed = false;
+    private String resourceKey;
 
     // 实例数据缓冲（惰性创建并绑定到 VAO，随 Geometry 一起释放）
     private VBO instanceVBO;
@@ -175,6 +176,14 @@ public class Geometry {
             ebo.deleteEBO();
         vao.deleteVAO();
         disposed = true;
+    }
+
+    public String getResourceKey() {
+        return resourceKey;
+    }
+
+    public void setResourceKey(String resourceKey) {
+        this.resourceKey = resourceKey;
     }
 
     public int getVaoId() {
