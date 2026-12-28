@@ -59,6 +59,10 @@ public abstract class Game extends GameObject implements IGame {
 
     @Override
     public final void initGame() {
+        // 应用可覆写的窗口配置钩子
+        window.setTitle(getWindowTitle());
+        window.setInitialSize(getWindowWidth(), getWindowHeight());
+        window.setVisible(isWindowVisible());
         // 系统级初始化
         window.run();
         // 保存静态Game
@@ -117,8 +121,8 @@ public abstract class Game extends GameObject implements IGame {
         uiSystem.init(window, input);
         debugUI = new DebugUI();
         debugUI.init(getWindowHandle());
-        // 注册字体
-        font = new Font("font/advent.ttf", 32);
+        // 注册字体（可通过覆写 getFontPath/getFontSize 自定义）
+        font = new Font(getFontPath(), getFontSize());
 
         // 注册一个按键回调 让用户可以开关Debug模式 就用F9
         input.registerKeyCallBack(GLFW_KEY_F9, (game, key, action, mods) -> {
@@ -139,6 +143,48 @@ public abstract class Game extends GameObject implements IGame {
     }
 
     protected abstract void init();
+
+    /**
+     * 窗口标题，子类可覆写自定义
+     */
+    protected String getWindowTitle() {
+        return "LWJGL Game";
+    }
+
+    /**
+     * 初始逻辑窗口宽度（像素），子类可覆写自定义
+     */
+    protected int getWindowWidth() {
+        return 800;
+    }
+
+    /**
+     * 初始逻辑窗口高度（像素），子类可覆写自定义
+     */
+    protected int getWindowHeight() {
+        return 600;
+    }
+
+    /**
+     * 窗口创建后是否显示，子类可覆写自定义
+     */
+    protected boolean isWindowVisible() {
+        return true;
+    }
+
+    /**
+     * UI 字体资源路径（classpath 相对路径），子类可覆写替换中文字体等
+     */
+    protected String getFontPath() {
+        return "font/advent.ttf";
+    }
+
+    /**
+     * UI 字体字号，子类可覆写自定义
+     */
+    protected int getFontSize() {
+        return 32;
+    }
 
     @Override
     public void loop() {

@@ -26,6 +26,53 @@ public final class Window {
     public int FRAMEBUFFER_WIDTH = 800;
     public int FRAMEBUFFER_HEIGHT = 600;
 
+    // 窗口配置（由 Game 在创建窗口前设置，也可由子类覆写 Game 配置钩子提供）
+    private String title = "LWJGL Game";
+    private boolean visible = true;
+
+    /**
+     * 设置窗口标题；窗口已创建时会立即应用
+     */
+    public Window setTitle(String title) {
+        this.title = title == null ? "" : title;
+        if (window != NULL)
+            glfwSetWindowTitle(window, this.title);
+        return this;
+    }
+
+    public String getTitle() {
+        return title;
+    }
+
+    /**
+     * 设置初始逻辑窗口尺寸（应在创建窗口前调用）
+     */
+    public Window setInitialSize(int width, int height) {
+        if (width <= 0 || height <= 0)
+            throw new IllegalArgumentException("Window size must be positive");
+        this.WINDOW_WIDTH = width;
+        this.WINDOW_HEIGHT = height;
+        return this;
+    }
+
+    /**
+     * 设置窗口是否可见；窗口已创建时会立即显示/隐藏
+     */
+    public Window setVisible(boolean visible) {
+        this.visible = visible;
+        if (window != NULL) {
+            if (visible)
+                glfwShowWindow(window);
+            else
+                glfwHideWindow(window);
+        }
+        return this;
+    }
+
+    public boolean isVisible() {
+        return visible;
+    }
+
     public void run() {
         System.out.println("Hello LWJGL " + Version.getVersion() + "!");
         init();
@@ -46,7 +93,7 @@ public final class Window {
         glfwWindowHint(GLFW_RESIZABLE, GLFW_TRUE); // the window will be resizable
 
         // Create the window
-        window = glfwCreateWindow(WINDOW_WIDTH, WINDOW_HEIGHT, "Pong Game -- By Azathorpe ♥️", NULL, NULL);
+        window = glfwCreateWindow(WINDOW_WIDTH, WINDOW_HEIGHT, title, NULL, NULL);
         if (window == NULL)
             throw new RuntimeException("Failed to create the GLFW window");
 
@@ -92,7 +139,10 @@ public final class Window {
         glfwSwapInterval(1);
 
         // Make the window visible
-        glfwShowWindow(window);
+        if (visible)
+            glfwShowWindow(window);
+        else
+            glfwHideWindow(window);
     }
 
     public void quit() {

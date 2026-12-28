@@ -59,6 +59,7 @@
 ## 4. 场景、Game 与生命周期
 
 - 游戏入口继承 `Game` 并实现 `init()`，在 `init()` 里创建场景；由 `Game.initGame()` 完成窗口/GL/输入/UI/字体初始化并进入主循环，不要手动调用 `loop()`。
+- 窗口标题、初始尺寸、可见性、UI 字体路径与字号通过覆写 `Game` 的 `getWindowTitle()`、`getWindowWidth()`、`getWindowHeight()`、`isWindowVisible()`、`getFontPath()`、`getFontSize()` 配置；不要在业务代码里自行创建 GLFW 窗口或硬编码字体路径。
 - 场景继承 `Scene`，在 `putGameObject(Game)` 里放置物体、在 `putGameSceneUI(Game)` 里放置场景 UI。
 - 场景切换统一通过 `SceneManager`，旧场景会被自动释放，不需要业务代码手动调用 `dispose`：
   - `switchScene(scene)` 在帧末切换到新场景，自动释放旧场景并触发新场景 `onEnter`；
